@@ -136,6 +136,13 @@ public class RecordEditActivity extends AppCompatActivity {
     private void showFixedDate(EditText e) {
         e.setText(fixedDate == 0 ? "" : df.format(new java.util.Date(fixedDate)));
     }
+    private void setupOnTap(AutoCompleteTextView v) {
+        v.setThreshold(0);
+        v.setOnClickListener(x -> v.post(v::showDropDown));
+        v.setOnFocusChangeListener((f, has) -> {
+            if (has) v.post(v::showDropDown);
+        });
+    }
 
     private void loadStatuses() {
         app.io.execute(() -> {
@@ -201,7 +208,7 @@ public class RecordEditActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 actStore.setAdapter(new ArrayAdapter<>(this,
                         android.R.layout.simple_dropdown_item_1line, names));
-                actStore.setThreshold(1);
+                setupOnTap(actStore);
             });
         });
     }
@@ -214,7 +221,7 @@ public class RecordEditActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 actSv.setAdapter(new ArrayAdapter<>(this,
                         android.R.layout.simple_dropdown_item_1line, names));
-                actSv.setThreshold(1);
+                setupOnTap(actSv);
             });
         });
     }
@@ -230,10 +237,10 @@ public class RecordEditActivity extends AppCompatActivity {
             }
             runOnUiThread(() -> {
                 actCode.setAdapter(new StrictPrefixArrayAdapter(this, codes));
-                actCode.setThreshold(1);
+                setupOnTap(actCode);
                 actName.setAdapter(new ArrayAdapter<>(this,
                         android.R.layout.simple_dropdown_item_1line, names));
-                actName.setThreshold(1);
+                setupOnTap(actName);
                 updateCodeState();
             });
         });
@@ -245,7 +252,7 @@ public class RecordEditActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 etDefect.setAdapter(new ArrayAdapter<>(this,
                         android.R.layout.simple_dropdown_item_1line, ds));
-                etDefect.setThreshold(1);
+                setupOnTap(etDefect);
             });
         });
     }
@@ -335,6 +342,15 @@ public class RecordEditActivity extends AppCompatActivity {
                     db.storeDao().insert(ns);
                 } else if (!sv.equals(st.sv == null ? "" : st.sv)) {
                     db.storeDao().updateSv(st.id, sv);
+                }
+            }
+            // Новый СВ — добавляем в справочник супервайзеров
+            if (!sv.isEmpty()) {
+                Supervisor found = db.supervisorDao().findByName(sv);
+                if (found == null) {
+                    Supervisor ns = new Supervisor();
+                    ns.name = sv;
+                    db.supervisorDao().insert(ns);
                 }
             }
 
