@@ -1,0 +1,347 @@
+package com.example.raspred.ui;
+
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Spinner;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.raspred.App;
+import com.example.raspred.R;
+import com.example.raspred.data.AppDatabase;
+import com.example.raspred.data.Record;
+import com.example.raspred.data.Store;
+import com.example.raspred.data.Supervisor;
+import com.example.raspred.data.Tmc;
+import com.example.raspred.data.Status;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class RecordEditActivity extends AppCompatActivity {
+
+    private App app;
+    private AppDatabase db;
+
+    private AutoCompleteTextView actStore, actSv, actCode, actName, etDefect;
+    private EditText etAddress;
+    private Spinner spStatus;
+    private Button btnSave, btnAddTmc;
+
+    private List<Store> stores = new ArrayList<>();
+    private List<Supervisor> sups = new ArrayList<>();
+    private List<Tmc> tmcs = new ArrayList<>();
+    private Record cur;
+    private boolean quiet = false;
+
+    private long fixedDate;
+    private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
+            java.util.Locale.getDefault());
+
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_record_edit);
+        setTitle("Распределение");
+
+        app = (App) getApplication();
+        db = AppDatabase.get(this);
+        actStore = findViewById(R.id.actStore);
+        etAddress = findViewById(R.id.etAddress);
+        actSv = findViewById(R.id.actSv);
+        actCode = findViewById(R.id.actCode);
+        actName = findViewById(R.id.actName);
+        etDefect = findViewById(R.id.etDefect);
+        spStatus = findViewById(R.id.spStatus);
+        btnSave = findViewById(R.id.btnSave);
+        btnAddTmc = findViewById(R.id.btnAddTmc);
+
+        EditText etFixedDate = findViewById(R.id.etFixedDate);
+        showFixedDate(etFixedDate);
+        etFixedDate.setOnClickListener(v -> {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(fixedDate);
+            if (fixedDate == 0) c.setTimeInMillis(System.currentTimeMillis());
+            new android.app.DatePickerDialog(this,
+                    (dp, y, m, d) -> {
+                        java.util.Calendar nc = java.util.Calendar.getInstance();
+                        nc.set(y, m, d, 0, 0, 0);
+                        fixedDate = nc.getTimeInMillis();
+                        showFixedDate(etFixedDate);
+                    },
+                    c.get(java.util.Calendar.YEAR),
+                    c.get(java.util.Calendar.MONTH),
+                    c.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        });
+        loadStatuses();
+
+        long recId = getIntent().getLongExtra("id", -1);
+        if (recId > 0) {
+            app.io.execute(() -> {
+                Record r = db.recordDao().byId(recId);
+                runOnUiThread(() -> {
+                    cur = r;
+                    fill();
+                });
+            });
+        }
+
+        loadStores();
+        loadSupervisors();
+        loadTmcs();
+        loadDefects();
+
+        actStore.setOnItemClickListener((p, v, pos, id2) -> {
+            String nm = String.valueOf(p.getItemAtPosition(pos));
+            Store found = null;
+            for (Store s : stores) if (nm.equals(s.name)) { found = s; break; }
+            final Store st = found;
+            if (st != null) {
+                setQuiet(() -> etAddress.setText(st.address == null ? "" : st.address));
+                if (st.sv != null && !st.sv.isEmpty()) setQuiet(() -> actSv.setText(st.sv));
+            }
+        });
+
+        actName.setOnItemClickListener((p, v, pos, id2) -> {
+            String nm = String.valueOf(p.getItemAtPosition(pos));
+            Tmc found = null;
+            for (Tmc t : tmcs) if (t.name != null && t.name.equals(nm)) { found = t; break; }
+            final Tmc t2 = found;
+            if (t2 != null) setQuiet(() -> actCode.setText(t2.code));
+            updateCodeState();
+        });
+
+        actCode.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                if (!quiet) updateCodeState();
+            }
+        });
+
+        btnAddTmc.setOnClickListener(v -> addTmcDialog());
+        btnSave.setOnClickListener(v -> save());
+    }
+
+    private void showFixedDate(EditText e) {
+        e.setText(fixedDate == 0 ? "" : df.format(new java.util.Date(fixedDate)));
+    }
+
+    private void loadStatuses() {
+        app.io.execute(() -> {
+            List<Status> sts = db.statusDao().all();
+            runOnUiThread(() -> {
+                List<String> names = new ArrayList<>();
+                for (Status s : sts) names.add(s.name);
+                ArrayAdapter<String> ad = new ArrayAdapter<>(this,
+                        android.R.layout.simple_spinner_item, names);
+                ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                spStatus.setAdapter(ad);
+                if (cur != null) {
+                    String stText = cur.status == null ? "" : cur.status;
+                    for (int i = 0; i < spStatus.getCount(); i++)
+                        if (stText.equals(spStatus.getItemAtPosition(i).toString())) {
+                            spStatus.setSelection(i);
+                            break;
+                        }
+                }
+            });
+        });
+    }
+
+    private void fill() {
+        if (cur == null) {
+            finish();
+            return;
+        }
+        setQuiet(() -> {
+            actStore.setText(cur.storeName == null ? "" : cur.storeName);
+            etAddress.setText(cur.storeAddress == null ? "" : cur.storeAddress);
+            actSv.setText(cur.supervisor == null ? "" : cur.supervisor);
+            actCode.setText(cur.tmcCode == null ? "" : cur.tmcCode);
+            actName.setText(cur.tmcName == null ? "" : cur.tmcName);
+            etDefect.setText(cur.defect == null ? "" : cur.defect);
+            fixedDate = cur.fixedDate;
+        });
+
+        showFixedDate(findViewById(R.id.etFixedDate));
+
+        String stText = cur.status == null ? "" : cur.status;
+        for (int i = 0; i < spStatus.getCount(); i++) {
+            if (stText.equals(spStatus.getItemAtPosition(i).toString())) {
+                spStatus.setSelection(i);
+                break;
+            }
+        }
+
+        updateCodeState();
+    }
+
+    private void setQuiet(Runnable r) {
+        quiet = true;
+        r.run();
+        quiet = false;
+    }
+
+    private void loadStores() {
+        app.io.execute(() -> {
+            stores = db.storeDao().all();
+            List<String> names = new ArrayList<>();
+            for (Store s : stores) names.add(s.name);
+            runOnUiThread(() -> {
+                actStore.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, names));
+                actStore.setThreshold(1);
+            });
+        });
+    }
+
+    private void loadSupervisors() {
+        app.io.execute(() -> {
+            sups = db.supervisorDao().all();
+            List<String> names = new ArrayList<>();
+            for (Supervisor s : sups) names.add(s.name);
+            runOnUiThread(() -> {
+                actSv.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, names));
+                actSv.setThreshold(1);
+            });
+        });
+    }
+
+    private void loadTmcs() {
+        app.io.execute(() -> {
+            tmcs = db.tmcDao().all();
+            List<String> codes = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (Tmc t : tmcs) {
+                codes.add(t.code);
+                names.add(t.name);
+            }
+            runOnUiThread(() -> {
+                actCode.setAdapter(new StrictPrefixArrayAdapter(this, codes));
+                actCode.setThreshold(1);
+                actName.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, names));
+                actName.setThreshold(1);
+                updateCodeState();
+            });
+        });
+    }
+
+    private void loadDefects() {
+        app.io.execute(() -> {
+            List<String> ds = db.recordDao().allDefects();
+            runOnUiThread(() -> {
+                etDefect.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, ds));
+                etDefect.setThreshold(1);
+            });
+        });
+    }
+
+    private void updateCodeState() {
+        String q = actCode.getText().toString().trim();
+        Tmc f = null;
+        for (Tmc t : tmcs) if (t.code != null && t.code.equals(q)) { f = t; break; }
+        final Tmc exact = f;
+        if (exact != null) {
+            setQuiet(() -> actName.setText(exact.name));
+            btnAddTmc.setVisibility(View.GONE);
+        } else {
+            btnAddTmc.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void addTmcDialog() {
+        final String code = actCode.getText().toString().trim();
+        if (code.isEmpty()) return;
+        View v = LayoutInflater.from(this).inflate(R.layout.dialog_tmc, null);
+        final EditText eCode = v.findViewById(R.id.dCode);
+        final EditText eName = v.findViewById(R.id.dName);
+        eCode.setText(code);
+        new AlertDialog.Builder(this)
+                .setTitle("Добавить ТМЦ")
+                .setView(v)
+                .setPositiveButton("Сохранить", (d, w2) -> {
+                    String nm = eName.getText().toString().trim();
+                    if (nm.isEmpty()) {
+                        Toast.makeText(this, "Укажите наименование", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    app.io.execute(() -> {
+                        db.tmcDao().insert(new Tmc(code, nm));
+                        runOnUiThread(this::loadTmcs);
+                    });
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void save() {
+        String sn = actStore.getText().toString().trim();
+        String addr = etAddress.getText().toString().trim();
+        String sv = actSv.getText().toString().trim();
+        String code = actCode.getText().toString().trim();
+        String tname = actName.getText().toString().trim();
+        String defect = etDefect.getText().toString().trim();
+
+        if (sn.isEmpty()) {
+            Toast.makeText(this, "Укажите магазин", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (code.isEmpty()) {
+            Toast.makeText(this, "Укажите код ТМЦ", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Object sel = spStatus.getSelectedItem();
+        final String statusText = sel == null ? "" : sel.toString();
+
+        final Record r = cur == null ? new Record() : cur;
+        r.storeName = sn;
+        r.storeAddress = addr;
+        r.supervisor = sv;
+        r.tmcCode = code;
+        r.tmcName = tname;
+        r.defect = defect;
+        if (fixedDate == 0) fixedDate = System.currentTimeMillis();
+        r.fixedDate = fixedDate;
+        r.status = statusText;
+        if (cur == null) r.date = System.currentTimeMillis();
+
+        app.io.execute(() -> {
+            if (cur == null) db.recordDao().insert(r);
+            else db.recordDao().update(r);
+
+            // Привязка супервайзера к магазину: запоминаем последний указанный СВ
+            if (!sv.isEmpty()) {
+                Store st = db.storeDao().findByName(sn);
+                if (st == null) {
+                    Store ns = new Store();
+                    ns.name = sn;
+                    ns.address = addr;
+                    ns.sv = sv;
+                    db.storeDao().insert(ns);
+                } else if (!sv.equals(st.sv == null ? "" : st.sv)) {
+                    db.storeDao().updateSv(st.id, sv);
+                }
+            }
+
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show();
+                finish();
+            });
+        });
+    }
+}

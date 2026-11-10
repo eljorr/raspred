@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Магазин"
+            android:textSize="14sp" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actStore"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:completionThreshold="1"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Адрес"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/etAddress"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Супервайзер"
+            android:textSize="14sp" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actSv"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:completionThreshold="1"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Код ТМЦ"
+            android:textSize="14sp" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actCode"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:completionThreshold="1"
+            android:inputType="text" />
+
+        <Button
+            android:id="@+id/btnAddTmc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Добавить ТМЦ"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Наименование ТМЦ"
+            android:textSize="14sp" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actName"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:completionThreshold="1"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Дефект"
+            android:textSize="14sp" />
+
+        <AutoCompleteTextView
+            android:id="@+id/etDefect"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:completionThreshold="1"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Дата фиксации"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etFixedDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:focusable="false"
+            android:clickable="true"
+            android:cursorVisible="false" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Статус"
+            android:textSize="14sp" />
+
+        <Spinner
+            android:id="@+id/spStatus"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <Button
+            android:id="@+id/btnSave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Сохранить" />
+    </LinearLayout>
+</ScrollView>

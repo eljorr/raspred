@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#3F51B5</color>
+    <color name="primaryDark">#303F9F</color>
+    <color name="accent">#FF4081</color>
+    <color name="white">#FFFFFF</color>
+    <color name="status_cost">#F97316</color>      <!-- оранжевый: Запрос стоимости -->
+    <color name="status_sv">#2563EB</color>        <!-- синий: Передан СВ -->
+    <color name="status_replace">#D97706</color>   <!-- янтарный: Заказана замена -->
+    <color name="status_rc">#7C3AED</color>        <!-- фиолетовый: Отправлен на РЦ -->
+    <color name="status_tag">#0D9488</color>       <!-- бирюзовый: Наклеена бирка -->
+    <color name="status_done">#64748B</color>      <!-- серо-синий: Завершен -->
+    <color name="status_default">#9E9E9E</color>   <!-- неизвестный статус -->
+
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/miImport"
+        android:title="Импорт из Excel"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/miStores"
+        android:title="Магазины"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/miSupervisors"
+        android:title="Супервайзеры"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/miTmc"
+        android:title="ТМЦ"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/miStatuses"
+        android:title="Статусы" />
+
+    <item
+        android:id="@+id/miTheme"
+        android:title="Сменить тему" />
+
+</menu>
