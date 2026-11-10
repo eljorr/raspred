@@ -19,7 +19,6 @@ public interface StoreDao {
     @Query("SELECT * FROM stores WHERE id = :id")
     Store byId(long id);
 
-
     @Insert
     long insert(Store s);
 
@@ -31,4 +30,8 @@ public interface StoreDao {
 
     @Query("UPDATE stores SET sv = :sv WHERE id = :id")
     void updateSv(long id, String sv);
+
+    @Query("SELECT * FROM stores WHERE name = :name LIMIT 1")
+    Store byName(String name);
+
 }

@@ -5,23 +5,20 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.appcompat.app.AppCompatDelegate;
 
 import com.example.raspred.App;
 import com.example.raspred.R;
 import com.example.raspred.data.AppDatabase;
 import com.example.raspred.data.Record;
-import com.example.raspred.io.ImportHelper;
 import com.example.raspred.data.Status;
+import com.example.raspred.data.Store;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,8 +27,18 @@ public class MainActivity extends AppCompatActivity {
     private App app;
     private AppDatabase db;
     private RecyclerView list;
-    private SimpleAdapter adapter;
-    private List<Record> records = new ArrayList<>();
+    private GroupedAdapter adapter;
+    private final List<Object> rows = new ArrayList<>();
+
+    private static class Section {
+        final String storeName;
+        final String title;
+        Section(String storeName, String title) {
+            this.storeName = storeName;
+            this.title = title;
+        }
+    }
+
     private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
             java.util.Locale.getDefault());
     private List<Status> statuses = new ArrayList<>();
@@ -62,15 +69,25 @@ public class MainActivity extends AppCompatActivity {
         list = findViewById(R.id.list);
         list.setLayoutManager(new LinearLayoutManager(this));
 
-        adapter = new SimpleAdapter(this, new SimpleAdapter.Binder() {
+        adapter = new GroupedAdapter(this, new GroupedAdapter.Binder() {
             @Override
             public int count() {
-                return records.size();
+                return rows.size();
             }
 
             @Override
-            public void bind(SimpleAdapter.VH h, int pos) {
-                Record r = records.get(pos);
+            public boolean isSection(int pos) {
+                return rows.get(pos) instanceof Section;
+            }
+
+            @Override
+            public void bindSection(GroupedAdapter.SectionVH h, int pos) {
+                h.tvSection.setText(((Section) rows.get(pos)).title);
+            }
+
+            @Override
+            public void bindRecord(GroupedAdapter.RecordVH h, int pos) {
+                Record r = (Record) rows.get(pos);
 
                 h.stripe.setVisibility(View.VISIBLE);
                 h.badge.setVisibility(View.VISIBLE);
@@ -83,29 +100,45 @@ public class MainActivity extends AppCompatActivity {
                 bgd.setCornerRadius(10 * getResources().getDisplayMetrics().density);
                 h.badge.setBackground(bgd);
 
-                String title = r.storeName == null ? "" : r.storeName;
-                if (r.storeAddress != null && !r.storeAddress.isEmpty())
-                    title += " · " + r.storeAddress;
+                String title = r.tmcCode == null ? "" : r.tmcCode;
+                if (r.tmcName != null && !r.tmcName.isEmpty()) title += " · " + r.tmcName;
                 h.tvTitle.setText(title);
 
                 StringBuilder sb = new StringBuilder();
-                sb.append(r.tmcCode == null ? "" : r.tmcCode);
-                if (r.tmcName != null && !r.tmcName.isEmpty()) sb.append(" ").append(r.tmcName);
-                if (r.defect != null && !r.defect.isEmpty()) sb.append("\nДефект: ").append(r.defect);
-                if (r.supervisor != null && !r.supervisor.isEmpty()) sb.append("\nСВ: ").append(r.supervisor);
-                if (r.fixedDate != 0)
-                    sb.append("\nДата фиксации: ").append(df.format(new java.util.Date(r.fixedDate)));
+                if (r.defect != null && !r.defect.isEmpty())
+                    sb.append("Дефект: ").append(r.defect);
+                if (r.supervisor != null && !r.supervisor.isEmpty())
+                    sb.append(sb.length() == 0 ? "" : "\n")
+                            .append("СВ: ").append(r.supervisor);
+                if (r.fixedDate != 0) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append("Дата фиксации: ")
+                            .append(df.format(new java.util.Date(r.fixedDate)));
+                }
                 h.tvSub.setText(sb.toString());
             }
         });
 
-        adapter.setOnClick(pos -> {
+        adapter.setOnRecordClick(pos -> {
+            Record r = (Record) rows.get(pos);
             Intent i = new Intent(this, RecordEditActivity.class);
-            i.putExtra("id", records.get(pos).id);
+            i.putExtra("id", r.id);
             startActivity(i);
         });
-        adapter.setOnLongClick(pos -> {
-            Record rec = records.get(pos);
+        adapter.setOnSectionClick(pos -> {
+            final String name = ((Section) rows.get(pos)).storeName;
+            app.io.execute(() -> {
+                Store s = db.storeDao().byName(name);
+                if (s == null) return;
+                runOnUiThread(() -> {
+                    Intent i = new Intent(this, StoreCardActivity.class);
+                    i.putExtra("id", s.id);
+                    startActivity(i);
+                });
+            });
+        });
+        adapter.setOnRecordLongClick(pos -> {
+            Record rec = (Record) rows.get(pos);
             new AlertDialog.Builder(this)
                     .setTitle(rec.storeName)
                     .setItems(new CharSequence[]{"Редактировать", "Удалить", "Завершить"}, (d, which) -> {
@@ -156,16 +189,44 @@ public class MainActivity extends AppCompatActivity {
         app.io.execute(() -> {
             List<Record> rs = db.recordDao().all();
             List<Status> st = db.statusDao().all();
-            java.util.Collections.sort(rs, (a, b) -> {
+
+            java.util.Comparator<Record> cmp = (a, b) -> {
                 boolean ac = "Завершен".equals(a.status);
                 boolean bc = "Завершен".equals(b.status);
                 if (ac != bc) return ac ? 1 : -1;              // активные сверху
-                if (ac) return Long.compare(a.date, b.date);   // завершённые: от ранних к поздним
+                if (ac) return Long.compare(a.date, b.date);   // завершённые: от ранних
                 return Long.compare(b.date, a.date);           // активные: свежие выше
-            });
+            };
+            java.util.Collections.sort(rs, cmp);
+
+            // секции в порядке первого появления: магазины с активными — выше
+            java.util.Map<String, List<Record>> byStore = new java.util.LinkedHashMap<>();
+            for (Record r : rs) {
+                String key = r.storeName == null || r.storeName.isEmpty()
+                        ? "Без магазина" : r.storeName;
+                List<Record> lst = byStore.get(key);
+                if (lst == null) {
+                    lst = new ArrayList<>();
+                    byStore.put(key, lst);
+                }
+                lst.add(r);
+            }
+
+            final List<Object> newRows = new ArrayList<>();
+            for (java.util.Map.Entry<String, List<Record>> e : byStore.entrySet()) {
+                List<Record> lst = e.getValue();
+                java.util.Collections.sort(lst, cmp);
+                String addr = lst.get(0).storeAddress;
+                String title = e.getKey()
+                        + (addr == null || addr.isEmpty() ? "" : " · " + addr);
+                newRows.add(new Section(e.getKey(), title));
+                newRows.addAll(lst);
+            }
+
             runOnUiThread(() -> {
-                records = rs;
                 statuses = st;
+                rows.clear();
+                rows.addAll(newRows);
                 adapter.notifyDataSetChanged();
             });
         });
@@ -180,6 +241,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
+        if (id == R.id.miRecords) {
+            // мы уже на главном экране — просто закрываем меню
+            return true;
+        }
         if (id == R.id.miStores) {
             startActivity(new Intent(this, StoresActivity.class));
             return true;
@@ -192,62 +257,16 @@ public class MainActivity extends AppCompatActivity {
             startActivity(new Intent(this, TmcActivity.class));
             return true;
         }
-        if (id == R.id.miImport) {
-            chooseImport();
-            return true;
-        }
         if (id == R.id.miStatuses) {
             startActivity(new Intent(this, StatusActivity.class));
             return true;
         }
-        if (id == R.id.miTheme) {
-            boolean dark = getSharedPreferences("app", MODE_PRIVATE)
-                    .getBoolean("dark_theme", false);
-            getSharedPreferences("app", MODE_PRIVATE).edit()
-                    .putBoolean("dark_theme", !dark).apply();
-            AppCompatDelegate.setDefaultNightMode(!dark
-                    ? AppCompatDelegate.MODE_NIGHT_YES
-                    : AppCompatDelegate.MODE_NIGHT_NO);
+        if (id == R.id.miSettings) {
+            startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }
 
         return super.onOptionsItemSelected(item);
     }
-
-    private void chooseImport() {
-        final String[] names = {"Магазины", "Супервайзеры", "ТМЦ"};
-        new AlertDialog.Builder(this)
-                .setTitle("Что импортируем?")
-                .setItems(names, (d, w) -> requestImport(
-                        w == 0 ? ImportHelper.TARGET_STORES :
-                        w == 1 ? ImportHelper.TARGET_SUPERVISORS : ImportHelper.TARGET_TMC))
-                .show();
-    }
-
-    private void requestImport(int code) {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        try {
-            startActivityForResult(Intent.createChooser(i, "Выберите файл"), code);
-        } catch (Exception e) {
-            Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            InputStream is = getContentResolver().openInputStream(data.getData());
-            List<List<String>> rows = ImportHelper.parse(is, data.getData().toString());
-            app.io.execute(() -> {
-                final int n = ImportHelper.importRows(db, rows, requestCode);
-                runOnUiThread(() -> Toast.makeText(this, "Загружено строк: " + n, Toast.LENGTH_SHORT).show());
-            });
-        } catch (Exception e) {
-            Toast.makeText(this, "Ошибка чтения файла: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-        }
-    }
 }
+

@@ -40,6 +40,9 @@
         <activity
             android:name=".ui.StoreCardActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false" />
 
     </application>
 </manifest>
