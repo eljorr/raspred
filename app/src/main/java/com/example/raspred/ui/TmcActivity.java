@@ -19,7 +19,7 @@ import com.example.raspred.data.Tmc;
 import java.util.ArrayList;
 import java.util.List;
 
-public class TmcActivity extends AppCompatActivity {
+public class TmcActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;

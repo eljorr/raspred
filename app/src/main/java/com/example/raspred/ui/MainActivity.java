@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -29,6 +30,9 @@ public class MainActivity extends AppCompatActivity {
     private RecyclerView list;
     private GroupedAdapter adapter;
     private final List<Object> rows = new ArrayList<>();
+    private List<Status> statuses = new ArrayList<>();
+    private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
+            java.util.Locale.getDefault());
 
     private static class Section {
         final String storeName;
@@ -38,11 +42,6 @@ public class MainActivity extends AppCompatActivity {
             this.title = title;
         }
     }
-
-    private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
-            java.util.Locale.getDefault());
-    private List<Status> statuses = new ArrayList<>();
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,7 +63,6 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
-
 
         list = findViewById(R.id.list);
         list.setLayoutManager(new LinearLayoutManager(this));
@@ -125,6 +123,7 @@ public class MainActivity extends AppCompatActivity {
             i.putExtra("id", r.id);
             startActivity(i);
         });
+
         adapter.setOnSectionClick(pos -> {
             final String name = ((Section) rows.get(pos)).storeName;
             app.io.execute(() -> {
@@ -137,35 +136,36 @@ public class MainActivity extends AppCompatActivity {
                 });
             });
         });
+
         adapter.setOnRecordLongClick(pos -> {
             Record rec = (Record) rows.get(pos);
             new AlertDialog.Builder(this)
                     .setTitle(rec.storeName)
-                    .setItems(new CharSequence[]{"Редактировать", "Удалить", "Завершить"}, (d, which) -> {
-                        if (which == 0) {
-                            Intent i = new Intent(this, RecordEditActivity.class);
-                            i.putExtra("id", rec.id);
-                            startActivity(i);
-                        } else if (which == 1) {
-                            new AlertDialog.Builder(this)
-                                    .setTitle("Удалить запись?")
-                                    .setPositiveButton("Удалить", (d2, w2) ->
-                                            app.io.execute(() -> {
-                                                db.recordDao().delete(rec);
-                                                runOnUiThread(this::reload);
-                                            }))
-                                    .setNegativeButton("Отмена", null)
-                                    .show();
-                        } else {
-                            rec.status = "Завершен";
-                            app.io.execute(() -> {
-                                db.recordDao().update(rec);
-                                runOnUiThread(this::reload);
-                            });
-                        }
-                    })
+                    .setItems(new CharSequence[]{"Редактировать", "Сменить статус", "Удалить"},
+                            (d, which) -> {
+                                if (which == 0) {
+                                    Intent i = new Intent(this, RecordEditActivity.class);
+                                    i.putExtra("id", rec.id);
+                                    startActivity(i);
+                                } else if (which == 1) {
+                                    showStatusPicker(rec);
+                                } else {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle("Удалить запись?")
+                                            .setPositiveButton("Удалить", (d2, w2) ->
+                                                    app.io.execute(() -> {
+                                                        db.recordDao().delete(rec);
+                                                        runOnUiThread(this::reload);
+                                                    }))
+                                            .setNegativeButton("Отмена", null)
+                                            .show();
+                                }
+                            })
                     .show();
         });
+
+        adapter.setOnBadgeClick(pos -> showStatusPicker((Record) rows.get(pos)));
+
         list.setAdapter(adapter);
 
         findViewById(R.id.fab).setOnClickListener(v ->
@@ -174,11 +174,33 @@ public class MainActivity extends AppCompatActivity {
         reload();
     }
 
+    private void showStatusPicker(Record r) {
+        List<Status> sts = statuses;
+        if (sts == null || sts.isEmpty()) {
+            Toast.makeText(this, "Справочник статусов пуст", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence[] names = new CharSequence[sts.size()];
+        for (int i = 0; i < sts.size(); i++) names[i] = sts.get(i).name;
+        new AlertDialog.Builder(this)
+                .setTitle("Сменить статус")
+                .setItems(names, (d, w) -> {
+                    r.status = sts.get(w).name;
+                    app.io.execute(() -> {
+                        db.recordDao().update(r);
+                        runOnUiThread(this::reload);
+                    });
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         reload();
     }
+
     private int colorFor(String s) {
         for (Status st : statuses)
             if (s != null && st.name != null && st.name.equals(s)) return st.color;
@@ -265,8 +287,6 @@ public class MainActivity extends AppCompatActivity {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }
-
         return super.onOptionsItemSelected(item);
     }
 }
-

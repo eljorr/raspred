@@ -23,12 +23,14 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public interface OnSectionClick { void onClick(int pos); }
     public interface OnRecordClick { void onClick(int pos); }
     public interface OnRecordLongClick { void onLongClick(int pos); }
+    public interface OnBadgeClick { void onClick(int pos); }
 
     private final LayoutInflater inf;
     private final Binder binder;
     private OnSectionClick onSection;
     private OnRecordClick onRecord;
     private OnRecordLongClick onRecordLong;
+    private OnBadgeClick onBadge;
 
     public GroupedAdapter(@NonNull Context c, Binder b) {
         inf = LayoutInflater.from(c);
@@ -38,6 +40,7 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public void setOnSectionClick(OnSectionClick o) { onSection = o; }
     public void setOnRecordClick(OnRecordClick o) { onRecord = o; }
     public void setOnRecordLongClick(OnRecordLongClick o) { onRecordLong = o; }
+    public void setOnBadgeClick(OnBadgeClick o) { onBadge = o; }
 
     public class SectionVH extends RecyclerView.ViewHolder {
         public final TextView tvSection;
@@ -72,6 +75,9 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             v.setOnLongClickListener(x -> {
                 if (onRecordLong != null) onRecordLong.onLongClick(getAdapterPosition());
                 return true;
+            });
+            badge.setOnClickListener(x -> {
+                if (onBadge != null) onBadge.onClick(getAdapterPosition());
             });
         }
     }

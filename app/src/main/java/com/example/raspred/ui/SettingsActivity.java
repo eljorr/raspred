@@ -17,7 +17,7 @@ import com.example.raspred.io.ImportHelper;
 import java.io.InputStream;
 import java.util.List;
 
-public class SettingsActivity extends AppCompatActivity {
+public class SettingsActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;

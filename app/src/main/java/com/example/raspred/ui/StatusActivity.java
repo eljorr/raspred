@@ -20,7 +20,7 @@ import com.example.raspred.data.Status;
 import java.util.ArrayList;
 import java.util.List;
 
-public class StatusActivity extends AppCompatActivity {
+public class StatusActivity extends BaseNavActivity {
 
     private static final String[] PALETTE = {
             "#F97316", "#2563EB", "#D97706", "#7C3AED", "#0D9488",

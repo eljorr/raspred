@@ -23,7 +23,7 @@ import com.example.raspred.data.Supervisor;
 import java.util.ArrayList;
 import java.util.List;
 
-public class StoresActivity extends AppCompatActivity {
+public class StoresActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;

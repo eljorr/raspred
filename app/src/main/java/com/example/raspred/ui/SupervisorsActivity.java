@@ -19,7 +19,7 @@ import com.example.raspred.data.Supervisor;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SupervisorsActivity extends AppCompatActivity {
+public class SupervisorsActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;

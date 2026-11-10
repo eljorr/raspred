@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class StoreCardActivity extends AppCompatActivity {
+public class StoreCardActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;
