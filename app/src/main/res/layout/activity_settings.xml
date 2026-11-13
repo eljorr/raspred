@@ -17,14 +17,16 @@
             android:textAllCaps="true"
             android:textSize="12sp" />
 
-        <LinearLayout
-            android:id="@+id/rowImport"
+        <TextView
+            android:id="@+id/rowReport"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?android:attr/selectableItemBackground"
-            android:orientation="vertical"
-            android:paddingTop="14dp"
-            android:paddingBottom="14dp">
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_report_row"
+            android:padding="16dp"
+            android:text="Отчёт по распредам"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/rowReport"
