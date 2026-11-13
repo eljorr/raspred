@@ -32,13 +32,8 @@ public class SettingsActivity extends BaseNavActivity {
         app = (App) getApplication();
         db = AppDatabase.get(this);
 
-        findViewById(R.id.rowImport).setOnClickListener(v -> {
-            final String[] names = {"Магазины"};
-            new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Что импортируем?")
-                    .setItems(names, (d, w) -> requestImport(ImportHelper.TARGET_STORES))
-                    .show();
-        });
+        findViewById(R.id.rowImport).setOnClickListener(v ->
+                requestImport(ImportHelper.TARGET_STORES));
 
         SwitchCompat sw = findViewById(R.id.swTheme);
         sw.setChecked(getSharedPreferences("app", MODE_PRIVATE)
