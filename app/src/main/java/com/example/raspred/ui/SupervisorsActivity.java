@@ -15,6 +15,8 @@ import com.example.raspred.App;
 import com.example.raspred.R;
 import com.example.raspred.data.AppDatabase;
 import com.example.raspred.data.Supervisor;
+import com.example.raspred.data.Store;
+
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,10 +92,47 @@ public class SupervisorsActivity extends BaseNavActivity {
             });
         });
     }
+    private void showAssignDialog(final Supervisor sup) {
+        app.io.execute(() -> {
+            final List<Store> stores = db.storeDao().all();
+            runOnUiThread(() -> {
+                final String svName = sup.name == null ? "" : sup.name;
+                String[] names = new String[stores.size()];
+                final boolean[] checked = new boolean[stores.size()];
+                for (int i = 0; i < stores.size(); i++) {
+                    names[i] = stores.get(i).name == null ? "" : stores.get(i).name;
+                    checked[i] = svName.equals(stores.get(i).sv == null ? "" : stores.get(i).sv);
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle("Магазины «" + svName + "»")
+                        .setMultiChoiceItems(names, checked,
+                                (d, which, isChecked) -> checked[which] = isChecked)
+                        .setPositiveButton("Сохранить", (d, w) -> app.io.execute(() -> {
+                            for (int i = 0; i < stores.size(); i++) {
+                                Store st = stores.get(i);
+                                boolean was = svName.equals(st.sv == null ? "" : st.sv);
+                                if (checked[i] == was) continue;
+                                if (checked[i]) st.sv = svName;
+                                else st.sv = "";
+                                db.storeDao().update(st);
+                            }
+                            runOnUiThread(() -> Toast.makeText(this,
+                                    "Магазины обновлены", Toast.LENGTH_SHORT).show());
+                        }))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            });
+        });
+    }
 
     private void dialog(final Supervisor s) {
         View v = LayoutInflater.from(this).inflate(R.layout.dialog_simple, null);
         final EditText eName = v.findViewById(R.id.dName);
+        android.widget.Button bAssign = v.findViewById(R.id.btnAssignStores);
+        if (s != null) {
+            bAssign.setVisibility(View.VISIBLE);
+            bAssign.setOnClickListener(v2 -> showAssignDialog(s));
+        }
         if (s != null) eName.setText(s.name);
 
         AlertDialog.Builder b = new AlertDialog.Builder(this)

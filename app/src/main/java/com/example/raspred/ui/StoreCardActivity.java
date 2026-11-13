@@ -160,15 +160,38 @@ public class StoreCardActivity extends BaseNavActivity {
     private void loadSupervisors() {
         app.io.execute(() -> {
             sups = db.supervisorDao().all();
-            List<String> names = new ArrayList<>();
+            final List<String> names = new ArrayList<>();
             for (Supervisor s : sups) names.add(s.name);
             runOnUiThread(() -> {
-                actSv.setAdapter(new ArrayAdapter<>(this,
-                        android.R.layout.simple_dropdown_item_1line, names));
+                ArrayAdapter<String> ad = new ArrayAdapter<String>(this,
+                        android.R.layout.simple_dropdown_item_1line, names) {
+                    @Override
+                    public android.widget.Filter getFilter() {
+                        return new android.widget.Filter() {
+                            @Override
+                            protected FilterResults performFiltering(CharSequence constraint) {
+                                FilterResults res = new FilterResults();
+                                res.values = names;
+                                res.count = names.size();
+                                return res;
+                            }
+
+                            @Override
+                            protected void publishResults(CharSequence constraint,
+                                                          FilterResults results) {
+                                if (results.count > 0) notifyDataSetChanged();
+                                else notifyDataSetInvalidated();
+                            }
+                        };
+                    }
+                };
+                actSv.setAdapter(ad);
                 actSv.setThreshold(1);
+                actSv.setOnClickListener(v -> actSv.showDropDown());
             });
         });
     }
+
 
     private void loadStatuses() {
         app.io.execute(() -> {
