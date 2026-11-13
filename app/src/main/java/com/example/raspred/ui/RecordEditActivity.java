@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
+import android.widget.LinearLayout;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -44,6 +45,8 @@ public class RecordEditActivity extends AppCompatActivity {
     private boolean quiet = false;
 
     private long fixedDate;
+    private long docDate;
+
     private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
             java.util.Locale.getDefault());
     private final java.text.DecimalFormat editFmt =
@@ -90,6 +93,34 @@ public class RecordEditActivity extends AppCompatActivity {
                     c.get(java.util.Calendar.MONTH),
                     c.get(java.util.Calendar.DAY_OF_MONTH)).show();
         });
+        final LinearLayout llFinal = findViewById(R.id.llFinal);
+        EditText etDocDate = findViewById(R.id.etDocDate);
+        showDocDate(etDocDate);
+        etDocDate.setOnClickListener(v -> {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(docDate);
+            if (docDate == 0) c.setTimeInMillis(System.currentTimeMillis());
+            new android.app.DatePickerDialog(this,
+                    (dp, y, m, d) -> {
+                        java.util.Calendar nc = java.util.Calendar.getInstance();
+                        nc.set(y, m, d, 0, 0, 0);
+                        docDate = nc.getTimeInMillis();
+                        showDocDate(etDocDate);
+                    },
+                    c.get(java.util.Calendar.YEAR),
+                    c.get(java.util.Calendar.MONTH),
+                    c.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        });
+
+        spStatus.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
+                Object sel = spStatus.getSelectedItem();
+                boolean fin = "Завершен".equals(sel == null ? "" : sel.toString());
+                llFinal.setVisibility(fin ? View.VISIBLE : View.GONE);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> p) { }
+        });
+
         loadStatuses();
 
         long recId = getIntent().getLongExtra("id", -1);
@@ -143,6 +174,10 @@ public class RecordEditActivity extends AppCompatActivity {
     private void showFixedDate(EditText e) {
         e.setText(fixedDate == 0 ? "" : df.format(new java.util.Date(fixedDate)));
     }
+    private void showDocDate(EditText e) {
+        e.setText(docDate == 0 ? "" : df.format(new java.util.Date(docDate)));
+    }
+
     private void setupOnTap(AutoCompleteTextView v) {
         v.setThreshold(0);
         v.setOnClickListener(x -> v.post(v::showDropDown));
@@ -187,9 +222,15 @@ public class RecordEditActivity extends AppCompatActivity {
             etDefect.setText(cur.defect == null ? "" : cur.defect);
             etDamage.setText(cur.damage == null ? "" : editFmt.format(cur.damage));
             fixedDate = cur.fixedDate;
+            ((EditText) findViewById(R.id.etInternalNo)).setText(
+                    cur.internalNo == null ? "" : cur.internalNo);
+            docDate = cur.docDate;
+
         });
 
         showFixedDate(findViewById(R.id.etFixedDate));
+        showDocDate(findViewById(R.id.etDocDate));
+
 
         String stText = cur.status == null ? "" : cur.status;
         for (int i = 0; i < spStatus.getCount(); i++) {
@@ -342,6 +383,10 @@ public class RecordEditActivity extends AppCompatActivity {
         if (fixedDate == 0) fixedDate = System.currentTimeMillis();
         r.fixedDate = fixedDate;
         r.status = statusText;
+        r.internalNo = ((EditText) findViewById(R.id.etInternalNo))
+                .getText().toString().trim();
+        r.docDate = docDate;
+
         if (cur == null) r.date = System.currentTimeMillis();
 
         app.io.execute(() -> {

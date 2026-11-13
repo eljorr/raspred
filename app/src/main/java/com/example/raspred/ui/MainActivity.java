@@ -20,8 +20,6 @@ import com.example.raspred.data.Record;
 import com.example.raspred.data.Status;
 import com.example.raspred.data.Store;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,7 +29,7 @@ public class MainActivity extends AppCompatActivity {
     private AppDatabase db;
     private RecyclerView list;
     private GroupedAdapter adapter;
-    private final Set<String> expanded = new HashSet<>();
+    private boolean doneExpanded = false;
     private final List<Object> rows = new ArrayList<>();
     private List<Status> statuses = new ArrayList<>();
     private final java.text.DecimalFormat amountFmt =
@@ -48,10 +46,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     private static class Toggle {
-        final String storeName;
         final int count;
-        Toggle(String storeName, int count) {
-            this.storeName = storeName;
+        Toggle(int count) {
             this.count = count;
         }
     }
@@ -118,10 +114,11 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void bindToggle(GroupedAdapter.ToggleVH h, int pos) {
                 Toggle t = (Toggle) rows.get(pos);
-                h.tvToggle.setText(expanded.contains(t.storeName)
+                h.tvToggle.setText(doneExpanded
                         ? "Скрыть завершённые"
                         : "Завершённые (" + t.count + ")");
             }
+
 
             @Override
             public void bindRecord(GroupedAdapter.RecordVH h, int pos) {
@@ -157,6 +154,15 @@ public class MainActivity extends AppCompatActivity {
                     sb.append("Дата фиксации: ")
                             .append(df.format(new java.util.Date(r.fixedDate)));
                 }
+                if (r.internalNo != null && !r.internalNo.isEmpty()) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append("Внутренний №: ").append(r.internalNo);
+                }
+                if (r.docDate != 0) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append("Дата документа: ")
+                            .append(df.format(new java.util.Date(r.docDate)));
+                }
                 h.tvSub.setText(sb.toString());
             }
         });
@@ -181,11 +187,10 @@ public class MainActivity extends AppCompatActivity {
             });
         });
         adapter.setOnToggleClick(pos -> {
-            Toggle t = (Toggle) rows.get(pos);
-            if (expanded.contains(t.storeName)) expanded.remove(t.storeName);
-            else expanded.add(t.storeName);
+            doneExpanded = !doneExpanded;
             reload();
         });
+
 
         adapter.setOnRecordLongClick(pos -> {
             Record rec = (Record) rows.get(pos);
@@ -271,7 +276,6 @@ public class MainActivity extends AppCompatActivity {
             };
             java.util.Collections.sort(rs, cmp);
 
-            // секции в порядке первого появления: магазины с активными — выше
             java.util.Map<String, List<Record>> byStore = new java.util.LinkedHashMap<>();
             for (Record r : rs) {
                 String key = r.storeName == null || r.storeName.isEmpty()
@@ -283,29 +287,46 @@ public class MainActivity extends AppCompatActivity {
                 }
                 lst.add(r);
             }
+            for (List<Record> lst : byStore.values())
+                java.util.Collections.sort(lst, cmp);
 
             final List<Object> newRows = new ArrayList<>();
-            for (java.util.Map.Entry<String, List<Record>> e : byStore.entrySet()) {
-                List<Record> lst = e.getValue();
-                java.util.Collections.sort(lst, cmp);
-                String addr = lst.get(0).storeAddress;
-                String title = e.getKey()
-                        + (addr == null || addr.isEmpty() ? "" : " · " + addr);
-                newRows.add(new Section(e.getKey(), title));
+            java.util.Map<String, String> titles = new java.util.LinkedHashMap<>();
 
+            // Активные: секции только для магазинов с активными записями
+            for (java.util.Map.Entry<String, List<Record>> e : byStore.entrySet()) {
                 List<Record> active = new ArrayList<>();
-                List<Record> done = new ArrayList<>();
-                for (Record r : lst) {
-                    if ("Завершен".equals(r.status)) done.add(r);
-                    else active.add(r);
-                }
+                for (Record r : e.getValue())
+                    if (!"Завершен".equals(r.status)) active.add(r);
+                if (active.isEmpty()) continue;
+                titles.put(e.getKey(), sectionTitle(e.getKey(), active.get(0).storeAddress));
+                newRows.add(new Section(e.getKey(), titles.get(e.getKey())));
                 newRows.addAll(active);
-                if (!done.isEmpty()) {
-                    newRows.add(new Toggle(e.getKey(), done.size()));
-                    if (expanded.contains(e.getKey())) newRows.addAll(done);
-                }
             }
 
+            // Завершённые — одним блоком в самом конце
+            List<Record> allDone = new ArrayList<>();
+            for (List<Record> lst : byStore.values())
+                for (Record r : lst)
+                    if ("Завершен".equals(r.status)) allDone.add(r);
+
+            if (!allDone.isEmpty()) {
+                newRows.add(new Toggle(allDone.size()));
+                if (doneExpanded) {
+                    for (java.util.Map.Entry<String, List<Record>> e : byStore.entrySet()) {
+                        List<Record> done = new ArrayList<>();
+                        for (Record r : e.getValue())
+                            if ("Завершен".equals(r.status)) done.add(r);
+                        if (done.isEmpty()) continue;
+                        // если секция уже показана выше — заголовок тот же
+                        String title = titles.containsKey(e.getKey())
+                                ? titles.get(e.getKey())
+                                : sectionTitle(e.getKey(), done.get(0).storeAddress);
+                        newRows.add(new Section(e.getKey(), title));
+                        newRows.addAll(done);
+                    }
+                }
+            }
 
             runOnUiThread(() -> {
                 statuses = st;
@@ -315,6 +336,11 @@ public class MainActivity extends AppCompatActivity {
             });
         });
     }
+
+    private static String sectionTitle(String name, String addr) {
+        return name + (addr == null || addr.isEmpty() ? "" : " · " + addr);
+    }
+
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {

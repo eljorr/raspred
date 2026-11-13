@@ -9,6 +9,9 @@ public class Record {
     public long id;
     public long date;
     public long fixedDate; // дата фиксации дефекта, millis
+    public String internalNo; // внутренний № документа, только для «Завершен»
+    public long docDate;      // дата документа, millis; 0 = не указана
+
 
     public String storeName;
     public String storeAddress;

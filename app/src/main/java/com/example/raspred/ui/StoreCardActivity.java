@@ -96,6 +96,15 @@ public class StoreCardActivity extends BaseNavActivity {
                 if (r.fixedDate != 0)
                     sb.append("\nДата фиксации: ")
                             .append(df.format(new java.util.Date(r.fixedDate)));
+                if (r.internalNo != null && !r.internalNo.isEmpty()) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append("Внутренний №: ").append(r.internalNo);
+                }
+                if (r.docDate != 0) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append("Дата документа: ")
+                            .append(df.format(new java.util.Date(r.docDate)));
+                }
                 h.tvSub.setText(sb.toString());
 
             }

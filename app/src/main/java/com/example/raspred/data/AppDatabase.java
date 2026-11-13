@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
 
-@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class}, version = 3)
+@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class}, version = 4)
 public abstract class AppDatabase extends RoomDatabase {
 
     static final Migration MIGRATION_1_2 = new Migration(1, 2) {
@@ -34,6 +34,13 @@ public abstract class AppDatabase extends RoomDatabase {
                     "color INTEGER NOT NULL, " +
                     "pos INTEGER NOT NULL)");
             recreateRecords(database);
+        }
+    };
+    static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE records ADD COLUMN internalNo TEXT");
+            database.execSQL("ALTER TABLE records ADD COLUMN docDate INTEGER NOT NULL");
         }
     };
 
@@ -83,7 +90,7 @@ public abstract class AppDatabase extends RoomDatabase {
         if (inst == null) {
             inst = Room.databaseBuilder(c.getApplicationContext(),
                             AppDatabase.class, "raspred.db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build();
         }
         return inst;
