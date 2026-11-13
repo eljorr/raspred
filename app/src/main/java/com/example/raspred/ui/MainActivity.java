@@ -31,6 +31,8 @@ public class MainActivity extends AppCompatActivity {
     private GroupedAdapter adapter;
     private final List<Object> rows = new ArrayList<>();
     private List<Status> statuses = new ArrayList<>();
+    private final java.text.DecimalFormat amountFmt =
+            new java.text.DecimalFormat("#,##0.00");
     private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
             java.util.Locale.getDefault());
 
@@ -108,6 +110,10 @@ public class MainActivity extends AppCompatActivity {
                 if (r.supervisor != null && !r.supervisor.isEmpty())
                     sb.append(sb.length() == 0 ? "" : "\n")
                             .append("СВ: ").append(r.supervisor);
+                if (r.damage != null && r.damage != 0) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append("Ущерб: ").append(amountFmt.format(r.damage));
+                }
                 if (r.fixedDate != 0) {
                     if (sb.length() > 0) sb.append("\n");
                     sb.append("Дата фиксации: ")

@@ -46,6 +46,12 @@ public class RecordEditActivity extends AppCompatActivity {
     private long fixedDate;
     private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
             java.util.Locale.getDefault());
+    private final java.text.DecimalFormat editFmt =
+            new java.text.DecimalFormat("0.##");
+    private final java.text.DecimalFormat amountFmt =
+            new java.text.DecimalFormat("#,##0.00");
+
+    private EditText etDamage;
 
 
     @Override
@@ -58,6 +64,7 @@ public class RecordEditActivity extends AppCompatActivity {
         db = AppDatabase.get(this);
         actStore = findViewById(R.id.actStore);
         etAddress = findViewById(R.id.etAddress);
+        etDamage = findViewById(R.id.etDamage);
         actSv = findViewById(R.id.actSv);
         actCode = findViewById(R.id.actCode);
         actName = findViewById(R.id.actName);
@@ -178,6 +185,7 @@ public class RecordEditActivity extends AppCompatActivity {
             actCode.setText(cur.tmcCode == null ? "" : cur.tmcCode);
             actName.setText(cur.tmcName == null ? "" : cur.tmcName);
             etDefect.setText(cur.defect == null ? "" : cur.defect);
+            etDamage.setText(cur.damage == null ? "" : editFmt.format(cur.damage));
             fixedDate = cur.fixedDate;
         });
 
@@ -294,7 +302,15 @@ public class RecordEditActivity extends AppCompatActivity {
                 .setNegativeButton("Отмена", null)
                 .show();
     }
-
+    private Double parseDamage() {
+        String s = etDamage.getText().toString().trim().replace(',', '.');
+        if (s.isEmpty()) return null;
+        try {
+            return Double.parseDouble(s);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
     private void save() {
         String sn = actStore.getText().toString().trim();
         String addr = etAddress.getText().toString().trim();
@@ -322,6 +338,7 @@ public class RecordEditActivity extends AppCompatActivity {
         r.tmcCode = code;
         r.tmcName = tname;
         r.defect = defect;
+        r.damage = parseDamage();
         if (fixedDate == 0) fixedDate = System.currentTimeMillis();
         r.fixedDate = fixedDate;
         r.status = statusText;
