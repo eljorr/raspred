@@ -25,6 +25,8 @@ public class StatusActivity extends BaseNavActivity {
     private static final String[] PALETTE = {
             "#F97316", "#2563EB", "#D97706", "#7C3AED", "#0D9488",
             "#64748B", "#E11D48", "#059669", "#0EA5E9", "#9E9E9E"};
+    private static final String FINAL_STATUS = "Завершен";
+
 
     private App app;
     private AppDatabase db;
@@ -59,9 +61,22 @@ public class StatusActivity extends BaseNavActivity {
                 h.tvSub.setText("");
             }
         });
-        adapter.setOnClick(pos -> editDialog(items.get(pos)));
+        adapter.setOnClick(pos -> {
+            Status s = items.get(pos);
+            if (FINAL_STATUS.equals(s.name)) {
+                Toast.makeText(this, "Статус «Завершен» заблокирован для изменения",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            editDialog(s);
+        });
         adapter.setOnLongClick(pos -> {
             Status s = items.get(pos);
+            if (FINAL_STATUS.equals(s.name)) {
+                Toast.makeText(this, "Статус «Завершен» заблокирован: его нельзя изменить или удалить",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
             new AlertDialog.Builder(this)
                     .setTitle(s.name)
                     .setItems(new CharSequence[]{"Редактировать", "Удалить"}, (d, which) -> {
@@ -73,6 +88,7 @@ public class StatusActivity extends BaseNavActivity {
                     })
                     .show();
         });
+
         list.setAdapter(adapter);
 
         findViewById(R.id.fab).setOnClickListener(v -> editDialog(null));
@@ -137,6 +153,21 @@ public class StatusActivity extends BaseNavActivity {
                         Toast.makeText(this, "Укажите название", Toast.LENGTH_SHORT).show();
                         return;
                     }
+                    boolean finalExists = false;
+                    for (Status st : items) {
+                        if (FINAL_STATUS.equals(st.name)
+                                && (exist == null || st.id != exist.id)) {
+                            finalExists = true;
+                            break;
+                        }
+                    }
+                    if (FINAL_STATUS.equals(nm) && finalExists) {
+                        Toast.makeText(this, "Имя «Завершен» зарезервировано за финальным статусом",
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+
                     int col = android.graphics.Color.parseColor(PALETTE[sel[0]]);
                     app.io.execute(() -> {
                         if (exist == null) {

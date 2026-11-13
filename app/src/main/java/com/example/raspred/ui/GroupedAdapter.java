@@ -16,11 +16,14 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public interface Binder {
         int count();
         boolean isSection(int pos);
+        boolean isToggle(int pos);
         void bindSection(SectionVH h, int pos);
+        void bindToggle(ToggleVH h, int pos);
         void bindRecord(RecordVH h, int pos);
     }
 
     public interface OnSectionClick { void onClick(int pos); }
+    public interface OnToggleClick { void onClick(int pos); }
     public interface OnRecordClick { void onClick(int pos); }
     public interface OnRecordLongClick { void onLongClick(int pos); }
     public interface OnBadgeClick { void onClick(int pos); }
@@ -28,6 +31,7 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private final LayoutInflater inf;
     private final Binder binder;
     private OnSectionClick onSection;
+    private OnToggleClick onToggle;
     private OnRecordClick onRecord;
     private OnRecordLongClick onRecordLong;
     private OnBadgeClick onBadge;
@@ -38,6 +42,7 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     }
 
     public void setOnSectionClick(OnSectionClick o) { onSection = o; }
+    public void setOnToggleClick(OnToggleClick o) { onToggle = o; }
     public void setOnRecordClick(OnRecordClick o) { onRecord = o; }
     public void setOnRecordLongClick(OnRecordLongClick o) { onRecordLong = o; }
     public void setOnBadgeClick(OnBadgeClick o) { onBadge = o; }
@@ -50,6 +55,18 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             tvSection = v.findViewById(R.id.tvSection);
             v.setOnClickListener(x -> {
                 if (onSection != null) onSection.onClick(getAdapterPosition());
+            });
+        }
+    }
+
+    public class ToggleVH extends RecyclerView.ViewHolder {
+        public final TextView tvToggle;
+
+        public ToggleVH(@NonNull View v) {
+            super(v);
+            tvToggle = v.findViewById(R.id.tvToggle);
+            v.setOnClickListener(x -> {
+                if (onToggle != null) onToggle.onClick(getAdapterPosition());
             });
         }
     }
@@ -84,7 +101,9 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     @Override
     public int getItemViewType(int pos) {
-        return binder.isSection(pos) ? 0 : 1;
+        if (binder.isSection(pos)) return 0;
+        if (binder.isToggle(pos)) return 2;
+        return 1;
     }
 
     @NonNull
@@ -92,12 +111,15 @@ public class GroupedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         if (viewType == 0)
             return new SectionVH(inf.inflate(R.layout.item_section, parent, false));
+        if (viewType == 2)
+            return new ToggleVH(inf.inflate(R.layout.item_toggle, parent, false));
         return new RecordVH(inf.inflate(R.layout.item_simple, parent, false));
     }
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
         if (h instanceof SectionVH) binder.bindSection((SectionVH) h, pos);
+        else if (h instanceof ToggleVH) binder.bindToggle((ToggleVH) h, pos);
         else binder.bindRecord((RecordVH) h, pos);
     }
 

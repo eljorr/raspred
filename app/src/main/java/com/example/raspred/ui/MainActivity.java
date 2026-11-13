@@ -20,6 +20,8 @@ import com.example.raspred.data.Record;
 import com.example.raspred.data.Status;
 import com.example.raspred.data.Store;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +31,7 @@ public class MainActivity extends AppCompatActivity {
     private AppDatabase db;
     private RecyclerView list;
     private GroupedAdapter adapter;
+    private final Set<String> expanded = new HashSet<>();
     private final List<Object> rows = new ArrayList<>();
     private List<Status> statuses = new ArrayList<>();
     private final java.text.DecimalFormat amountFmt =
@@ -42,6 +45,14 @@ public class MainActivity extends AppCompatActivity {
         Section(String storeName, String title) {
             this.storeName = storeName;
             this.title = title;
+        }
+    }
+    private static class Toggle {
+        final String storeName;
+        final int count;
+        Toggle(String storeName, int count) {
+            this.storeName = storeName;
+            this.count = count;
         }
     }
 
@@ -64,7 +75,22 @@ public class MainActivity extends AppCompatActivity {
                     db.statusDao().insert(s);
                 }
             }
+            // «Завершен» обязан существовать всегда: если исчез — воссоздаём
+            boolean hasFinal = false;
+            for (Status s : db.statusDao().all()) {
+                if ("Завершен".equals(s.name)) {
+                    hasFinal = true;
+                    break;
+                }
+            }
+            if (!hasFinal) {
+                Status s = new Status("Завершен",
+                        android.graphics.Color.parseColor("#64748B"));
+                s.pos = db.statusDao().count();
+                db.statusDao().insert(s);
+            }
         });
+
 
         list = findViewById(R.id.list);
         list.setLayoutManager(new LinearLayoutManager(this));
@@ -83,6 +109,18 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void bindSection(GroupedAdapter.SectionVH h, int pos) {
                 h.tvSection.setText(((Section) rows.get(pos)).title);
+            }
+            @Override
+            public boolean isToggle(int pos) {
+                return rows.get(pos) instanceof Toggle;
+            }
+
+            @Override
+            public void bindToggle(GroupedAdapter.ToggleVH h, int pos) {
+                Toggle t = (Toggle) rows.get(pos);
+                h.tvToggle.setText(expanded.contains(t.storeName)
+                        ? "Скрыть завершённые"
+                        : "Завершённые (" + t.count + ")");
             }
 
             @Override
@@ -141,6 +179,12 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(i);
                 });
             });
+        });
+        adapter.setOnToggleClick(pos -> {
+            Toggle t = (Toggle) rows.get(pos);
+            if (expanded.contains(t.storeName)) expanded.remove(t.storeName);
+            else expanded.add(t.storeName);
+            reload();
         });
 
         adapter.setOnRecordLongClick(pos -> {
@@ -248,8 +292,20 @@ public class MainActivity extends AppCompatActivity {
                 String title = e.getKey()
                         + (addr == null || addr.isEmpty() ? "" : " · " + addr);
                 newRows.add(new Section(e.getKey(), title));
-                newRows.addAll(lst);
+
+                List<Record> active = new ArrayList<>();
+                List<Record> done = new ArrayList<>();
+                for (Record r : lst) {
+                    if ("Завершен".equals(r.status)) done.add(r);
+                    else active.add(r);
+                }
+                newRows.addAll(active);
+                if (!done.isEmpty()) {
+                    newRows.add(new Toggle(e.getKey(), done.size()));
+                    if (expanded.contains(e.getKey())) newRows.addAll(done);
+                }
             }
+
 
             runOnUiThread(() -> {
                 statuses = st;
