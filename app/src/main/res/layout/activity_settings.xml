@@ -27,6 +27,13 @@
             android:paddingBottom="14dp">
 
             <TextView
+                android:id="@+id/rowReport"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="16sp"
+                android:text="Отчёт по распредам" />
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Импорт из Excel/CSV"
