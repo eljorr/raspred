@@ -18,6 +18,22 @@
             android:textSize="12sp" />
 
         <TextView
+            android:id="@+id/rowImport"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:text="Импорт из Excel/CSV"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/rowImportHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Загрузка справочника магазинов"
+            android:textSize="13sp" />
+
+        <TextView
             android:id="@+id/rowReport"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -27,26 +43,6 @@
             android:text="Отчёт по распредам"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/rowReport"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="16sp"
-                android:text="Отчёт по распредам" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Импорт из Excel/CSV"
-                android:textSize="16sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Загрузка справочника магазинов"
-                android:textSize="13sp" />
-        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
