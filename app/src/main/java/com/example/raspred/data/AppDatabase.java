@@ -85,7 +85,6 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract TmcDao tmcDao();
     public abstract StatusDao statusDao();
 
-
     public static synchronized AppDatabase get(Context c) {
         if (inst == null) {
             inst = Room.databaseBuilder(c.getApplicationContext(),
@@ -93,7 +92,15 @@ public abstract class AppDatabase extends RoomDatabase {
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build();
         }
+
         return inst;
     }
+    public static synchronized void closeInstance() {
+        if (inst != null) {
+            inst.close();
+            inst = null;
+        }
+    }
+
 }
 

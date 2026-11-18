@@ -43,6 +43,21 @@
             android:text="Выгрузить отчёт"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
+        <TextView
+            android:id="@+id/rowBackup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp"
+            android:text="Сохранить копию базы"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/rowRestore"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp"
+            android:text="Восстановить из копии"
+            android:textSize="16sp" />
 
         <TextView
             android:layout_width="wrap_content"

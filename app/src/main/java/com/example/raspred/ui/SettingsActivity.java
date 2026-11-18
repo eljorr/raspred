@@ -17,15 +17,21 @@ import com.example.raspred.io.ReportHelper;
 import com.example.raspred.data.Record;
 
 import java.io.File;
-
-
+import androidx.appcompat.app.AlertDialog;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+
 import java.util.List;
 
 public class SettingsActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;
+    private static final int REQ_BACKUP = 201;
+    private static final int REQ_RESTORE = 202;
     private int importCode = -1;
 
     @Override
@@ -55,6 +61,31 @@ public class SettingsActivity extends BaseNavActivity {
             });
         });
 
+        findViewById(R.id.rowBackup).setOnClickListener(v -> {
+            String fn = "raspred_backup_"
+                    + new java.text.SimpleDateFormat("dd.MM.yyyy",
+                    java.util.Locale.getDefault()).format(new java.util.Date())
+                    + ".db";
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/octet-stream");
+            i.putExtra(Intent.EXTRA_TITLE, fn);
+            try {
+                startActivityForResult(i, REQ_BACKUP);
+            } catch (Exception e) {
+                Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        findViewById(R.id.rowRestore).setOnClickListener(v ->
+                new AlertDialog.Builder(this)
+                        .setTitle("Восстановить из копии")
+                        .setMessage("Текущие данные будут заменены содержимым "
+                                + "файла копии. Продолжить?")
+                        .setPositiveButton("Восстановить", (d, w) -> requestRestore())
+                        .setNegativeButton("Отмена", null)
+                        .show());
+
         SwitchCompat sw = findViewById(R.id.swTheme);
         sw.setChecked(getSharedPreferences("app", MODE_PRIVATE)
                 .getBoolean("dark_theme", false));
@@ -65,6 +96,17 @@ public class SettingsActivity extends BaseNavActivity {
                     ? AppCompatDelegate.MODE_NIGHT_YES
                     : AppCompatDelegate.MODE_NIGHT_NO);
         });
+    }
+    private void requestRestore() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try {
+            startActivityForResult(Intent.createChooser(i, "Выберите файл копии"),
+                    REQ_RESTORE);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void requestImport(int code) {
@@ -83,6 +125,77 @@ public class SettingsActivity extends BaseNavActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (requestCode == REQ_BACKUP) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            Toast.makeText(this, "Сохраняю копию…", Toast.LENGTH_SHORT).show();
+            app.io.execute(() -> {
+                try {
+                    // переносим всё из WAL в основной файл, чтобы копия была полной
+                    android.database.Cursor ck =
+                            db.getOpenHelper().getWritableDatabase()
+                                    .query("PRAGMA wal_checkpoint(FULL)");
+                    ck.moveToFirst();
+                    ck.close();
+                    File src = getDatabasePath("raspred.db");
+                    try (InputStream in = new FileInputStream(src);
+                         OutputStream out = getContentResolver()
+                                 .openOutputStream(data.getData())) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    runOnUiThread(() -> Toast.makeText(this,
+                            "Копия сохранена", Toast.LENGTH_SHORT).show());
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this,
+                            "Ошибка копии: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                }
+            });
+            return;
+        }
+        if (requestCode == REQ_RESTORE) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            final android.net.Uri uri = data.getData();
+            app.io.execute(() -> {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    File tmp = new File(getCacheDir(), "restore.db");
+                    try (OutputStream out = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    AppDatabase.closeInstance();
+                    File dbFile = getDatabasePath("raspred.db");
+                    new File(dbFile.getParentFile(), "raspred.db-wal").delete();
+                    new File(dbFile.getParentFile(), "raspred.db-shm").delete();
+                    try (InputStream tin = new FileInputStream(tmp);
+                         OutputStream out = new FileOutputStream(dbFile)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = tin.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    tmp.delete();
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "База восстановлена", Toast.LENGTH_SHORT).show();
+                        new android.os.Handler().postDelayed(() -> {
+                            Intent i = getPackageManager()
+                                    .getLaunchIntentForPackage(getPackageName());
+                            if (i != null)
+                                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                        | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(i);
+                            Runtime.getRuntime().exit(0);
+                        }, 800);
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this,
+                            "Ошибка восстановления: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show());
+                }
+            });
+            return;
+        }
+
         try {
             InputStream is = getContentResolver().openInputStream(data.getData());
             List<List<String>> rows = ImportHelper.parse(is, data.getData().toString());
