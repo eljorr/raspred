@@ -43,6 +43,7 @@
             android:text="Выгрузить отчёт"
             android:textColor="#FFFFFF"
             android:textStyle="bold" />
+
         <TextView
             android:id="@+id/rowBackup"
             android:layout_width="match_parent"
@@ -58,6 +59,27 @@
             android:padding="16dp"
             android:text="Восстановить из копии"
             android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Данные системотехника (СТ)"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/etStName"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="ФИО СТ"
+            android:inputType="textPersonName|textCapWords" />
+
+        <EditText
+            android:id="@+id/etStPhone"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Телефон СТ"
+            android:inputType="phone" />
 
         <TextView
             android:layout_width="wrap_content"

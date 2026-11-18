@@ -5,6 +5,10 @@ import android.os.Bundle;
 import android.view.View;
 import androidx.appcompat.widget.SwitchCompat;
 import android.widget.Toast;
+import android.widget.EditText;
+import android.text.Editable;
+import android.text.TextWatcher;
+
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -96,6 +100,15 @@ public class SettingsActivity extends BaseNavActivity {
                     ? AppCompatDelegate.MODE_NIGHT_YES
                     : AppCompatDelegate.MODE_NIGHT_NO);
         });
+        final android.content.SharedPreferences prefs =
+                getSharedPreferences("app", MODE_PRIVATE);
+        EditText etStName = findViewById(R.id.etStName);
+        EditText etStPhone = findViewById(R.id.etStPhone);
+        etStName.setText(prefs.getString("st_name", ""));
+        etStPhone.setText(prefs.getString("st_phone", ""));
+        etStName.addTextChangedListener(savePrefs(prefs, "st_name"));
+        etStPhone.addTextChangedListener(savePrefs(prefs, "st_phone"));
+
     }
     private void requestRestore() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
@@ -119,6 +132,16 @@ public class SettingsActivity extends BaseNavActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
         }
+    }
+    private TextWatcher savePrefs(final android.content.SharedPreferences prefs,
+                                  final String key) {
+        return new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                prefs.edit().putString(key, s.toString().trim()).apply();
+            }
+        };
     }
 
     @Override
