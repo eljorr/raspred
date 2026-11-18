@@ -12,6 +12,7 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
 import android.widget.LinearLayout;
+import android.graphics.Bitmap;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -24,6 +25,20 @@ import com.example.raspred.data.Store;
 import com.example.raspred.data.Supervisor;
 import com.example.raspred.data.Tmc;
 import com.example.raspred.data.Status;
+
+import android.content.Intent;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.widget.ImageView;
+import androidx.core.content.FileProvider;
+import com.example.raspred.data.Photo;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +61,15 @@ public class RecordEditActivity extends AppCompatActivity {
 
     private long fixedDate;
     private long docDate;
+    private static final int REQ_CAMERA = 301;
+    private static final int REQ_GALLERY = 302;
+
+    private final List<Photo> dbPhotos = new ArrayList<>();   // фото из БД (существующая запись)
+    private final List<String> newPhotos = new ArrayList<>(); // снимки, сделанные в этой сессии
+    private final List<Photo> removedPhotos = new ArrayList<>();
+    private boolean saved = false;
+    private File pendingCameraFile;
+
 
     private final java.text.DateFormat df = new java.text.SimpleDateFormat("dd.MM.yyyy",
             java.util.Locale.getDefault());
@@ -168,6 +192,7 @@ public class RecordEditActivity extends AppCompatActivity {
         });
 
         btnAddTmc.setOnClickListener(v -> addTmcDialog());
+        findViewById(R.id.btnAddPhoto).setOnClickListener(v -> addPhotoDialog());
         btnSave.setOnClickListener(v -> save());
     }
 
@@ -176,6 +201,154 @@ public class RecordEditActivity extends AppCompatActivity {
     }
     private void showDocDate(EditText e) {
         e.setText(docDate == 0 ? "" : df.format(new java.util.Date(docDate)));
+    }
+    private void addPhotoDialog() {
+        new AlertDialog.Builder(this)
+                .setItems(new CharSequence[]{"Сделать снимок", "Выбрать из галереи"},
+                        (d, which) -> {
+                            if (which == 0) takePhoto();
+                            else pickPhoto();
+                        })
+                .show();
+    }
+
+    private void takePhoto() {
+        File dir = new File(getFilesDir(), "photos");
+        if (!dir.exists()) dir.mkdirs();
+        String name = "IMG_" + new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",
+                Locale.getDefault()).format(new Date()) + ".jpg";
+        pendingCameraFile = new File(dir, name);
+        Uri uri = FileProvider.getUriForFile(this,
+                getPackageName() + ".fileprovider", pendingCameraFile);
+        Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            startActivityForResult(i, REQ_CAMERA);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет камеры", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pickPhoto() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        try {
+            startActivityForResult(Intent.createChooser(i, "Выберите фото"), REQ_GALLERY);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CAMERA) {
+            if (resultCode == RESULT_OK && pendingCameraFile != null
+                    && pendingCameraFile.exists() && pendingCameraFile.length() > 0) {
+                newPhotos.add(pendingCameraFile.getAbsolutePath());
+                renderPhotos();
+            } else if (pendingCameraFile != null) {
+                pendingCameraFile.delete();
+            }
+            pendingCameraFile = null;
+        } else if (requestCode == REQ_GALLERY) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    File dir = new File(getFilesDir(), "photos");
+                    if (!dir.exists()) dir.mkdirs();
+                    String name = "IMG_" + new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",
+                            Locale.getDefault()).format(new Date()) + ".jpg";
+                    File dst = new File(dir, name);
+                    try (InputStream in = getContentResolver().openInputStream(data.getData());
+                         OutputStream out = new FileOutputStream(dst)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    newPhotos.add(dst.getAbsolutePath());
+                    renderPhotos();
+                } catch (Exception e) {
+                    Toast.makeText(this, "Ошибка чтения файла: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
+    }
+
+    private void renderPhotos() {
+        LinearLayout ll = findViewById(R.id.llPhotos);
+        ll.removeAllViews();
+        int size = (int) (80 * getResources().getDisplayMetrics().density);
+        int pad = (int) (4 * getResources().getDisplayMetrics().density);
+
+        List<String> paths = new ArrayList<>();
+        List<Photo> ids = new ArrayList<>(); // для новых фото — заглушки с id = -1
+        for (Photo p : dbPhotos) {
+            if (removedPhotos.contains(p)) continue;
+            paths.add(p.path);
+            ids.add(p);
+        }
+        for (String p : newPhotos) {
+            paths.add(p);
+            Photo stub = new Photo();
+            stub.id = -1;
+            ids.add(stub);
+        }
+
+        for (int i = 0; i < paths.size(); i++) {
+            final int idx = i;
+            ImageView iv = new ImageView(this);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+            iv.setPadding(pad, pad, pad, pad);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(paths.get(i), o);
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= size) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            Bitmap bm = BitmapFactory.decodeFile(paths.get(i), o2);
+            if (bm != null) iv.setImageBitmap(bm);
+            iv.setOnClickListener(v -> openPhoto(paths.get(idx)));
+            iv.setOnLongClickListener(x -> {
+                confirmRemovePhoto(ids.get(idx), paths.get(idx));
+                return true;
+            });
+            ll.addView(iv);
+        }
+    }
+
+    private void openPhoto(String path) {
+        Uri uri = FileProvider.getUriForFile(this,
+                getPackageName() + ".fileprovider", new File(path));
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uri, "image/*");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет просмотрщика изображений", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void confirmRemovePhoto(Photo p, String path) {
+        new AlertDialog.Builder(this)
+                .setMessage("Убрать это фото?")
+                .setPositiveButton("Убрать", (d, w) -> {
+                    if (p.id > 0) {
+                        removedPhotos.add(p);   // существующее: уберём при сохранении
+                    } else {
+                        newPhotos.remove(path); // новое: файл ещё не в базе
+                        new File(path).delete();
+                    }
+                    renderPhotos();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
     }
 
     private void setupOnTap(AutoCompleteTextView v) {
@@ -230,7 +403,14 @@ public class RecordEditActivity extends AppCompatActivity {
 
         showFixedDate(findViewById(R.id.etFixedDate));
         showDocDate(findViewById(R.id.etDocDate));
-
+        app.io.execute(() -> {
+            List<Photo> ph = db.photoDao().byRecord(cur.id);
+            runOnUiThread(() -> {
+                dbPhotos.clear();
+                dbPhotos.addAll(ph);
+                renderPhotos();
+            });
+        });
 
         String stText = cur.status == null ? "" : cur.status;
         for (int i = 0; i < spStatus.getCount(); i++) {
@@ -390,8 +570,25 @@ public class RecordEditActivity extends AppCompatActivity {
         if (cur == null) r.date = System.currentTimeMillis();
 
         app.io.execute(() -> {
-            if (cur == null) db.recordDao().insert(r);
-            else db.recordDao().update(r);
+            long rid;
+            if (cur == null) {
+                db.recordDao().insert(r);
+                rid = r.id; // Room подставляет id после insert
+            } else {
+                db.recordDao().update(r);
+                rid = cur.id;
+            }
+
+            for (Photo p : removedPhotos) {
+                db.photoDao().deleteById(p.id);
+                new File(p.path).delete();
+            }
+            for (String path : newPhotos) {
+                Photo np = new Photo();
+                np.recordId = rid;
+                np.path = path;
+                db.photoDao().insert(np);
+            }
 
             // Привязка супервайзера к магазину: запоминаем последний указанный СВ
             if (!sv.isEmpty()) {
@@ -415,11 +612,19 @@ public class RecordEditActivity extends AppCompatActivity {
                     db.supervisorDao().insert(ns);
                 }
             }
-
+            saved = true;
             runOnUiThread(() -> {
                 Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show();
                 finish();
             });
         });
     }
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (!saved) {
+            for (String p : newPhotos) new File(p).delete();
+        }
+    }
+
 }

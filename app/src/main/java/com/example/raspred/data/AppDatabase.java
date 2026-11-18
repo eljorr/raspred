@@ -9,7 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
 
-@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class}, version = 4)
+@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class, Photo.class}, version = 5)
+
 public abstract class AppDatabase extends RoomDatabase {
 
     static final Migration MIGRATION_1_2 = new Migration(1, 2) {
@@ -43,6 +44,16 @@ public abstract class AppDatabase extends RoomDatabase {
             database.execSQL("ALTER TABLE records ADD COLUMN docDate INTEGER NOT NULL");
         }
     };
+    static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS photos (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "recordId INTEGER NOT NULL, " +
+                    "path TEXT)");
+        }
+    };
+
 
     private static void recreateRecords(SupportSQLiteDatabase database) {
         // есть ли уже колонка fixedDate в текущей таблице?
@@ -84,12 +95,13 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract SupervisorDao supervisorDao();
     public abstract TmcDao tmcDao();
     public abstract StatusDao statusDao();
+    public abstract PhotoDao photoDao();
 
     public static synchronized AppDatabase get(Context c) {
         if (inst == null) {
             inst = Room.databaseBuilder(c.getApplicationContext(),
                             AppDatabase.class, "raspred.db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build();
         }
 

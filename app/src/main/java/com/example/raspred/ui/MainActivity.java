@@ -19,9 +19,11 @@ import com.example.raspred.data.AppDatabase;
 import com.example.raspred.data.Record;
 import com.example.raspred.data.Status;
 import com.example.raspred.data.Store;
+import com.example.raspred.data.Photo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.io.File;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -209,6 +211,9 @@ public class MainActivity extends AppCompatActivity {
                                             .setTitle("Удалить запись?")
                                             .setPositiveButton("Удалить", (d2, w2) ->
                                                     app.io.execute(() -> {
+                                                        List<Photo> ph = db.photoDao().byRecord(rec.id);
+                                                        for (Photo p : ph) new File(p.path).delete();
+                                                        db.photoDao().deleteByRecord(rec.id);
                                                         db.recordDao().delete(rec);
                                                         runOnUiThread(this::reload);
                                                     }))

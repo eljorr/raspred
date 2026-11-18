@@ -138,6 +138,7 @@
             android:id="@+id/spStatus"
             android:layout_width="match_parent"
             android:layout_height="48dp" />
+
         <LinearLayout
             android:id="@+id/llFinal"
             android:layout_width="match_parent"
@@ -173,6 +174,30 @@
                 android:clickable="true"
                 android:cursorVisible="false" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Фото"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnAddPhoto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Добавить фото" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:id="@+id/llPhotos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <Button
             android:id="@+id/btnSave"
