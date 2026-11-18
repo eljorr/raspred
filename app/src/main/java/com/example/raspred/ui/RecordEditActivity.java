@@ -572,8 +572,7 @@ public class RecordEditActivity extends AppCompatActivity {
         app.io.execute(() -> {
             long rid;
             if (cur == null) {
-                db.recordDao().insert(r);
-                rid = r.id; // Room подставляет id после insert
+                rid = db.recordDao().insert(r); // id берём из возвращаемого значения
             } else {
                 db.recordDao().update(r);
                 rid = cur.id;
