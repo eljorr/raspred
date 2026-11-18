@@ -193,7 +193,23 @@ public class RecordEditActivity extends AppCompatActivity {
 
         btnAddTmc.setOnClickListener(v -> addTmcDialog());
         findViewById(R.id.btnAddPhoto).setOnClickListener(v -> addPhotoDialog());
-        btnSave.setOnClickListener(v -> save());
+        findViewById(R.id.btnSendTg).setOnClickListener(v -> {
+            android.content.SharedPreferences prefs =
+                    getSharedPreferences("app", MODE_PRIVATE);
+            if (prefs.getString("st_name", "").isEmpty()
+                    || prefs.getString("st_phone", "").isEmpty()) {
+                new AlertDialog.Builder(this)
+                        .setMessage("Заполните ФИО СТ в настройках")
+                        .setPositiveButton("Настройки", (d, w) ->
+                                startActivity(new Intent(this, SettingsActivity.class)))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+                return;
+            }
+            save(true);
+        });
+
+        btnSave.setOnClickListener(v -> save(false));
     }
 
     private void showFixedDate(EditText e) {
@@ -532,7 +548,7 @@ public class RecordEditActivity extends AppCompatActivity {
             return null;
         }
     }
-    private void save() {
+    private void save(final boolean sendAfter) {
         String sn = actStore.getText().toString().trim();
         String addr = etAddress.getText().toString().trim();
         String sv = actSv.getText().toString().trim();
@@ -572,7 +588,8 @@ public class RecordEditActivity extends AppCompatActivity {
         app.io.execute(() -> {
             long rid;
             if (cur == null) {
-                rid = db.recordDao().insert(r); // id берём из возвращаемого значения
+                rid = db.recordDao().insert(r);
+                r.id = rid; // чтобы последующие сохранения обновляли эту запись
             } else {
                 db.recordDao().update(r);
                 rid = cur.id;
@@ -612,9 +629,21 @@ public class RecordEditActivity extends AppCompatActivity {
                 }
             }
             saved = true;
+            List<Photo> ph = db.photoDao().byRecord(rid);
             runOnUiThread(() -> {
-                Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show();
-                finish();
+                dbPhotos.clear();
+                dbPhotos.addAll(ph);
+                newPhotos.clear();
+                removedPhotos.clear();
+                if (cur == null) cur = r;
+                saved = true;
+                renderPhotos();
+                if (sendAfter) {
+                    sendTelegram(rid);
+                } else {
+                    Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
             });
         });
     }
@@ -624,6 +653,80 @@ public class RecordEditActivity extends AppCompatActivity {
         if (!saved) {
             for (String p : newPhotos) new File(p).delete();
         }
+    }
+    private void sendTelegram(long rid) {
+        app.io.execute(() -> {
+            List<Photo> ph = db.photoDao().byRecord(rid);
+            runOnUiThread(() -> {
+                ArrayList<Uri> uris = new ArrayList<>();
+                for (Photo p : ph) {
+                    File f = new File(p.path);
+                    if (f.exists())
+                        uris.add(FileProvider.getUriForFile(this,
+                                getPackageName() + ".fileprovider", f));
+                }
+                if (uris.isEmpty()) {
+                    new AlertDialog.Builder(this)
+                            .setMessage("Запросы без фото не принимаются, приложите фото")
+                            .setPositiveButton("ОК", null)
+                            .show();
+                    return;
+                }
+
+                String text = buildTgText();
+                if (uris.size() > 1) {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("raspred", text));
+                    Toast.makeText(this,
+                            "Текст скопирован — вставьте его в сообщение",
+                            Toast.LENGTH_LONG).show();
+                }
+
+                Intent i;
+                if (uris.size() == 1) {
+                    i = new Intent(Intent.ACTION_SEND);
+                    i.setType("image/*");
+                    i.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+                } else {
+                    i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                    i.setType("image/*");
+                    i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                }
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivity(Intent.createChooser(i, "Отправить в Telegram"));
+                } catch (Exception e) {
+                    Toast.makeText(this, "Не найдено приложение для отправки",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private String buildTgText() {
+        String store = actStore.getText().toString().trim();
+        String addr = etAddress.getText().toString().trim();
+        String code = actCode.getText().toString().trim();
+        String tname = actName.getText().toString().trim();
+        String defect = etDefect.getText().toString().trim();
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("app", MODE_PRIVATE);
+        String stName = prefs.getString("st_name", "");
+        String stPhone = prefs.getString("st_phone", "");
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("1) Юг\n");
+        sb.append("2) ").append(store);
+        if (!addr.isEmpty()) sb.append(" ").append(addr);
+        sb.append("\n");
+        sb.append("3) (КОД ТМЦ: ").append(code).append(")").append(tname);
+        sb.append("\n");
+        sb.append("4) ").append(defect).append("\n");
+        sb.append("5) СТ ").append(stName);
+        if (!stPhone.isEmpty()) sb.append("\n").append(stPhone);
+        return sb.toString();
     }
 
 }
