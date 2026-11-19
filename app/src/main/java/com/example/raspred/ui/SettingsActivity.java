@@ -11,9 +11,6 @@ import android.graphics.BitmapFactory;
 import android.widget.ImageView;
 import android.widget.Button;
 
-
-
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.example.raspred.App;
@@ -113,7 +110,8 @@ public class SettingsActivity extends BaseNavActivity {
         etStName.addTextChangedListener(savePrefs(prefs, "st_name"));
         etStPhone.addTextChangedListener(savePrefs(prefs, "st_phone"));
         findViewById(R.id.btnSignature).setOnClickListener(v ->
-                startActivityForResult(new Intent(this, SignatureActivity.class), 401));
+                startActivityForResult(new Intent(this, SignatureActivity.class),
+                        REQ_SIGNATURE));
     }
     private void requestRestore() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
