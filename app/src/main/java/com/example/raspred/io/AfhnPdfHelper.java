@@ -137,23 +137,34 @@ public class AfhnPdfHelper {
         centered(cv, "Подпись", f9, lineY + 9.4f, sigC);
     }
 
-    /** Подпись СТ над линией подписи: зона 66×40, центрирована */
+    /** Подпись СТ над линией подписи: зона 66×40, центрирована.
+     *  PNG держится в 4-кратном разрешении и рисуется со сглаживанием —
+     *  иначе растеризатор PDF даёт «пиксельный арт» */
     private static void drawSignature(Context c, Canvas cv,
                                       float lineY, float x0, float x1) {
         File f = new File(c.getFilesDir(), "signature.png");
         if (!f.exists()) return;
-        Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath());
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
         if (bm == null) return;
-        float maxW = x1 - x0 - 6, maxH = 40;
-        float w = maxW, h = w * bm.getHeight() / (float) bm.getWidth();
-        if (h > maxH) {
-            h = maxH;
+        float boxW = x1 - x0 - 6, boxH = 40;
+        float w = boxW, h = w * bm.getHeight() / (float) bm.getWidth();
+        if (h > boxH) {
+            h = boxH;
             w = h * bm.getWidth() / (float) bm.getHeight();
         }
-        Bitmap sc = Bitmap.createScaledBitmap(bm,
-                Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), true);
+        // заготовка в 4-кратном размере (≈288 dpi при печати зоны 66×40 pt)
+        int pw = Math.max(1, Math.round(w * 4));
+        int ph = Math.max(1, Math.round(h * 4));
+        Bitmap sc = Bitmap.createScaledBitmap(bm, pw, ph, true);
+        Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         float dx = x0 + (x1 - x0 - w) / 2f;
-        cv.drawBitmap(sc, dx, lineY - h - 2, null);
+        android.graphics.Rect src = new android.graphics.Rect(
+                0, 0, sc.getWidth(), sc.getHeight());
+        android.graphics.RectF dst = new android.graphics.RectF(
+                dx, lineY - h - 2, dx + w, lineY - 2);
+        cv.drawBitmap(sc, src, dst, bp);
     }
 
     /** Горизонтальная линия */
