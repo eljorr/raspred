@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.io.File;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends BaseNavActivity {
 
     private App app;
     private AppDatabase db;
@@ -344,42 +344,5 @@ public class MainActivity extends AppCompatActivity {
 
     private static String sectionTitle(String name, String addr) {
         return name + (addr == null || addr.isEmpty() ? "" : " · " + addr);
-    }
-
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_main, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.miRecords) {
-            // мы уже на главном экране — просто закрываем меню
-            return true;
-        }
-        if (id == R.id.miStores) {
-            startActivity(new Intent(this, StoresActivity.class));
-            return true;
-        }
-        if (id == R.id.miSupervisors) {
-            startActivity(new Intent(this, SupervisorsActivity.class));
-            return true;
-        }
-        if (id == R.id.miTmc) {
-            startActivity(new Intent(this, TmcActivity.class));
-            return true;
-        }
-        if (id == R.id.miStatuses) {
-            startActivity(new Intent(this, StatusActivity.class));
-            return true;
-        }
-        if (id == R.id.miSettings) {
-            startActivity(new Intent(this, SettingsActivity.class));
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
     }
 }
