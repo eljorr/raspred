@@ -9,6 +9,8 @@ public class Afhn {
     public long id;
     public long date;        // когда создан акт
     public long fixedDate;   // дата фиксации
+    public String status;
+
     public String storeName;
     public String storeAddress;
     public String tmcCode;

@@ -256,7 +256,10 @@ public class AfhnEditActivity extends AppCompatActivity {
         r.defect = etDefect.getText().toString().trim();
         if (fixedDate == 0) fixedDate = System.currentTimeMillis();
         r.fixedDate = fixedDate;
-        if (cur == null) r.date = System.currentTimeMillis();
+        if (cur == null) {
+            r.date = System.currentTimeMillis();
+            r.status = "АКТ отправлен";
+        }
 
         app.io.execute(() -> {
             if (cur == null) {
