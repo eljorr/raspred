@@ -1,0 +1,286 @@
+package com.example.raspred.ui;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.raspred.App;
+import com.example.raspred.R;
+import com.example.raspred.data.Afhn;
+import com.example.raspred.data.AppDatabase;
+import com.example.raspred.data.Store;
+import com.example.raspred.data.Tmc;
+import com.example.raspred.io.AfhnPdfHelper;
+import com.example.raspred.io.ReportHelper;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class AfhnEditActivity extends AppCompatActivity {
+
+    private App app;
+    private AppDatabase db;
+    private AutoCompleteTextView actStore, actCode, actName, etDefect;
+    private EditText etAddress;
+    private Button btnSave, btnPdf;
+
+    private List<Store> stores = new ArrayList<>();
+    private List<Tmc> tmcs = new ArrayList<>();
+    private Afhn cur;
+    private boolean quiet = false;
+    private long fixedDate;
+
+    private final java.text.DateFormat df = new SimpleDateFormat("dd.MM.yyyy",
+            Locale.getDefault());
+
+    @Override
+    protected void onCreate(Bundle s) {
+        super.onCreate(s);
+        setContentView(R.layout.activity_afhn_edit);
+        setTitle("Акт");
+
+        app = (App) getApplication();
+        db = AppDatabase.get(this);
+        actStore = findViewById(R.id.actStore);
+        etAddress = findViewById(R.id.etAddress);
+        actCode = findViewById(R.id.actCode);
+        actName = findViewById(R.id.actName);
+        etDefect = findViewById(R.id.etDefect);
+        btnSave = findViewById(R.id.btnSave);
+        btnPdf = findViewById(R.id.btnPdf);
+
+        final EditText etFixedDate = findViewById(R.id.etFixedDate);
+        showDate(etFixedDate);
+        etFixedDate.setOnClickListener(v -> {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(fixedDate == 0
+                    ? System.currentTimeMillis() : fixedDate);
+            new android.app.DatePickerDialog(this,
+                    (dp, y, m, d) -> {
+                        java.util.Calendar nc = java.util.Calendar.getInstance();
+                        nc.set(y, m, d, 0, 0, 0);
+                        fixedDate = nc.getTimeInMillis();
+                        showDate(etFixedDate);
+                    },
+                    c.get(java.util.Calendar.YEAR),
+                    c.get(java.util.Calendar.MONTH),
+                    c.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        });
+
+        long recId = getIntent().getLongExtra("id", -1);
+        if (recId > 0) {
+            app.io.execute(() -> {
+                Afhn a = db.afhnDao().byId(recId);
+                runOnUiThread(() -> {
+                    cur = a;
+                    fill(etFixedDate);
+                });
+            });
+        }
+
+        loadStores();
+        loadTmcs();
+        loadDefects();
+
+        actStore.setOnItemClickListener((p, v, pos, id2) -> {
+            String nm = String.valueOf(p.getItemAtPosition(pos));
+            for (Store st : stores)
+                if (nm.equals(st.name)) {
+                    setQuiet(() -> etAddress.setText(st.address == null
+                            ? "" : st.address));
+                    break;
+                }
+        });
+
+        actName.setOnItemClickListener((p, v, pos, id2) -> {
+            String nm = String.valueOf(p.getItemAtPosition(pos));
+            for (Tmc t : tmcs)
+                if (t.name != null && t.name.equals(nm)) {
+                    setQuiet(() -> actCode.setText(t.code));
+                    break;
+                }
+        });
+
+        actCode.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                if (!quiet) {
+                    String q = s.toString().trim();
+                    for (Tmc t : tmcs)
+                        if (t.code != null && t.code.equals(q)) {
+                            setQuiet(() -> actName.setText(t.name));
+                            break;
+                        }
+                }
+            }
+        });
+
+        btnSave.setOnClickListener(v -> save(false));
+        btnPdf.setOnClickListener(v -> save(true));
+    }
+
+    private void showDate(EditText e) {
+        e.setText(fixedDate == 0 ? "" : df.format(new java.util.Date(fixedDate)));
+    }
+
+    private void fill(EditText etFixedDate) {
+        if (cur == null) {
+            finish();
+            return;
+        }
+        setQuiet(() -> {
+            actStore.setText(cur.storeName == null ? "" : cur.storeName);
+            etAddress.setText(cur.storeAddress == null ? "" : cur.storeAddress);
+            actCode.setText(cur.tmcCode == null ? "" : cur.tmcCode);
+            actName.setText(cur.tmcName == null ? "" : cur.tmcName);
+            etDefect.setText(cur.defect == null ? "" : cur.defect);
+            fixedDate = cur.fixedDate;
+        });
+        showDate(etFixedDate);
+    }
+
+    private void setQuiet(Runnable r) {
+        quiet = true;
+        r.run();
+        quiet = false;
+    }
+
+    private void setupOnTap(AutoCompleteTextView v) {
+        v.setThreshold(0);
+        v.setOnClickListener(x -> v.post(v::showDropDown));
+        v.setOnFocusChangeListener((f, has) -> {
+            if (has) v.post(v::showDropDown);
+        });
+    }
+
+    private void loadStores() {
+        app.io.execute(() -> {
+            stores = db.storeDao().all();
+            List<String> names = new ArrayList<>();
+            for (Store s : stores) names.add(s.name);
+            runOnUiThread(() -> {
+                actStore.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, names));
+                setupOnTap(actStore);
+            });
+        });
+    }
+
+    private void loadTmcs() {
+        app.io.execute(() -> {
+            tmcs = db.tmcDao().all();
+            List<String> codes = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (Tmc t : tmcs) {
+                codes.add(t.code);
+                names.add(t.name);
+            }
+            runOnUiThread(() -> {
+                actCode.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, codes));
+                setupOnTap(actCode);
+                actName.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, names));
+                setupOnTap(actName);
+            });
+        });
+    }
+
+    private void loadDefects() {
+        app.io.execute(() -> {
+            List<String> ds = db.recordDao().allDefects();
+            runOnUiThread(() -> {
+                etDefect.setAdapter(new ArrayAdapter<>(this,
+                        android.R.layout.simple_dropdown_item_1line, ds));
+                setupOnTap(etDefect);
+            });
+        });
+    }
+
+    private void save(final boolean pdfAfter) {
+        String sn = actStore.getText().toString().trim();
+        String code = actCode.getText().toString().trim();
+        if (sn.isEmpty()) {
+            Toast.makeText(this, "Укажите магазин", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (code.isEmpty()) {
+            Toast.makeText(this, "Укажите код ТМЦ", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final AfhnEditActivity self = this;
+
+        if (pdfAfter) {
+            String stName = getSharedPreferences("app", MODE_PRIVATE)
+                    .getString("st_name", "");
+            if (stName.isEmpty()) {
+                new AlertDialog.Builder(this)
+                        .setMessage("Заполните ФИО СТ в настройках")
+                        .setPositiveButton("Настройки", (d, w) ->
+                                startActivity(new Intent(this, SettingsActivity.class)))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+                return;
+            }
+            if (!new File(getFilesDir(), "signature.png").exists()) {
+                new AlertDialog.Builder(this)
+                        .setMessage("Нарисуйте подпись в настройках")
+                        .setPositiveButton("Настройки", (d, w) ->
+                                startActivity(new Intent(this, SettingsActivity.class)))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+                return;
+            }
+        }
+
+        final Afhn r = cur == null ? new Afhn() : cur;
+        r.storeName = sn;
+        r.storeAddress = etAddress.getText().toString().trim();
+        r.tmcCode = code;
+        r.tmcName = actName.getText().toString().trim();
+        r.defect = etDefect.getText().toString().trim();
+        if (fixedDate == 0) fixedDate = System.currentTimeMillis();
+        r.fixedDate = fixedDate;
+        if (cur == null) r.date = System.currentTimeMillis();
+
+        app.io.execute(() -> {
+            if (cur == null) {
+                r.id = db.afhnDao().insert(r);
+                cur = r;
+            } else {
+                db.afhnDao().update(r);
+            }
+            if (pdfAfter) {
+                try {
+                    String stName = getSharedPreferences("app", MODE_PRIVATE)
+                            .getString("st_name", "");
+                    final File f = AfhnPdfHelper.build(self, r, stName);
+                    runOnUiThread(() -> ReportHelper.share(self, f));
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(self,
+                            "Ошибка PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                }
+            } else {
+                runOnUiThread(() -> {
+                    Toast.makeText(self, "Сохранено", Toast.LENGTH_SHORT).show();
+                    finish();
+                });
+            }
+        });
+    }
+}

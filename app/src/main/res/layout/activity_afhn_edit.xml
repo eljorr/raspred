@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <EditText
+            android:id="@+id/etFixedDate"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Дата фиксации"
+            android:focusable="false"
+            android:clickable="true" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actStore"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Магазин"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/etAddress"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Адрес магазина"
+            android:inputType="text" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actCode"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Код ТМЦ"
+            android:inputType="text" />
+
+        <AutoCompleteTextView
+            android:id="@+id/actName"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Наименование ТМЦ"
+            android:inputType="text" />
+
+        <AutoCompleteTextView
+            android:id="@+id/etDefect"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:hint="Описание неисправности"
+            android:inputType="textMultiLine|textCapSentences" />
+
+        <Button
+            android:id="@+id/btnPdf"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Выгрузить в PDF" />
+
+        <Button
+            android:id="@+id/btnSave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Сохранить" />
+    </LinearLayout>
+</ScrollView>

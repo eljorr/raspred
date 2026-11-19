@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
 
-@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class, Photo.class}, version = 5)
+@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class, Photo.class, Afhn.class}, version = 6)
 
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -51,6 +51,17 @@ public abstract class AppDatabase extends RoomDatabase {
                     "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "recordId INTEGER NOT NULL, " +
                     "path TEXT)");
+        }
+    };
+    static final Migration MIGRATION_5_6 = new Migration(5, 6) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS afhn (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "date INTEGER NOT NULL, " +
+                    "fixedDate INTEGER NOT NULL, " +
+                    "storeName TEXT, storeAddress TEXT, tmcCode TEXT, " +
+                    "tmcName TEXT, defect TEXT)");
         }
     };
 
@@ -96,12 +107,14 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract TmcDao tmcDao();
     public abstract StatusDao statusDao();
     public abstract PhotoDao photoDao();
+    public abstract AfhnDao afhnDao();
 
     public static synchronized AppDatabase get(Context c) {
         if (inst == null) {
             inst = Room.databaseBuilder(c.getApplicationContext(),
                             AppDatabase.class, "raspred.db")
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                            MIGRATION_4_5, MIGRATION_5_6)
                     .build();
         }
 

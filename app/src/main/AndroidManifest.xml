@@ -59,6 +59,10 @@
         <activity
             android:name=".ui.SignatureActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.AfhnEditActivity"
+            android:exported="false" />
+
 
     </application>
 </manifest>
