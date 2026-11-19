@@ -2,12 +2,15 @@ package com.example.raspred.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
 import androidx.appcompat.widget.SwitchCompat;
 import android.widget.Toast;
 import android.widget.EditText;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
+import android.widget.Button;
+
 
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -22,7 +25,6 @@ import com.example.raspred.data.Record;
 
 import java.io.File;
 import androidx.appcompat.app.AlertDialog;
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -36,6 +38,8 @@ public class SettingsActivity extends BaseNavActivity {
     private AppDatabase db;
     private static final int REQ_BACKUP = 201;
     private static final int REQ_RESTORE = 202;
+    private static final int REQ_SIGNATURE = 401;
+
     private int importCode = -1;
 
     @Override
@@ -108,7 +112,8 @@ public class SettingsActivity extends BaseNavActivity {
         etStPhone.setText(prefs.getString("st_phone", ""));
         etStName.addTextChangedListener(savePrefs(prefs, "st_name"));
         etStPhone.addTextChangedListener(savePrefs(prefs, "st_phone"));
-
+        findViewById(R.id.btnSignature).setOnClickListener(v ->
+                startActivityForResult(new Intent(this, SignatureActivity.class), 401));
     }
     private void requestRestore() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
@@ -145,11 +150,25 @@ public class SettingsActivity extends BaseNavActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        ImageView iv = findViewById(R.id.ivSignature);
+        Button b = findViewById(R.id.btnSignature);
+        File f = new File(getFilesDir(), "signature.png");
+        if (f.exists()) {
+            iv.setImageBitmap(BitmapFactory.decodeFile(f.getAbsolutePath()));
+            b.setText("Заменить подпись");
+        } else {
+            iv.setImageBitmap(null);
+            b.setText("Нарисовать подпись");
+        }
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         if (requestCode == REQ_BACKUP) {
-            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
             Toast.makeText(this, "Сохраняю копию…", Toast.LENGTH_SHORT).show();
             app.io.execute(() -> {
                 try {
@@ -200,7 +219,8 @@ public class SettingsActivity extends BaseNavActivity {
                     tmp.delete();
                     runOnUiThread(() -> {
                         Toast.makeText(this, "База восстановлена", Toast.LENGTH_SHORT).show();
-                        new android.os.Handler().postDelayed(() -> {
+                        new android.os.Handler(android.os.Looper.getMainLooper())
+                                .postDelayed(() -> {
                             Intent i = getPackageManager()
                                     .getLaunchIntentForPackage(getPackageName());
                             if (i != null)
