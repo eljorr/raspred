@@ -93,7 +93,7 @@ public class SignatureActivity extends AppCompatActivity {
         DrawView(android.content.Context c) {
             super(c);
             paint.setColor(Color.BLACK);
-            paint.setStrokeWidth(4f * getResources().getDisplayMetrics().density);
+            paint.setStrokeWidth(6f * getResources().getDisplayMetrics().density);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
@@ -137,10 +137,18 @@ public class SignatureActivity extends AppCompatActivity {
         }
 
         Bitmap toBitmap() {
-            Bitmap bm = Bitmap.createBitmap(
-                    Math.max(1, getWidth()), Math.max(1, getHeight()),
-                    Bitmap.Config.ARGB_8888);
+            android.graphics.RectF b = new android.graphics.RectF();
+            path.computeBounds(b, true);
+            float pad = 8 * getResources().getDisplayMetrics().density;
+            float left = Math.max(0, b.left - pad);
+            float top = Math.max(0, b.top - pad);
+            float right = Math.min(getWidth(), b.right + pad);
+            float bottom = Math.min(getHeight(), b.bottom + pad);
+            int w = Math.max(1, Math.round(right - left));
+            int h = Math.max(1, Math.round(bottom - top));
+            Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(bm);
+            c.translate(-left, -top);
             c.drawPath(path, paint);
             return bm;
         }
