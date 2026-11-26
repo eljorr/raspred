@@ -42,14 +42,11 @@ public class ReportHelper {
         List<Record> res = new ArrayList<>();
         for (Record r : all)
             if (REPORT_STATUS.equals(r.status)) res.add(r);
-        Collections.sort(res, new Comparator<Record>() {
-            @Override
-            public int compare(Record a, Record b) {
-                if (a.fixedDate == 0 && b.fixedDate == 0) return 0;
-                if (a.fixedDate == 0) return 1;
-                if (b.fixedDate == 0) return -1;
-                return Long.compare(a.fixedDate, b.fixedDate);
-            }
+        Collections.sort(res, (a, b) -> {
+            if (a.fixedDate == 0 && b.fixedDate == 0) return 0;
+            if (a.fixedDate == 0) return 1;
+            if (b.fixedDate == 0) return -1;
+            return Long.compare(a.fixedDate, b.fixedDate);
         });
         return res;
     }
@@ -65,12 +62,11 @@ public class ReportHelper {
         hs.setFont(hf);
         hs.setAlignment(HorizontalAlignment.CENTER);
         hs.setVerticalAlignment(VerticalAlignment.CENTER);
-        hs.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.YELLOW.getIndex());
-        hs.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
-        hs.setBorderTop(BorderStyle.MEDIUM);
-        hs.setBorderBottom(BorderStyle.MEDIUM);
-        hs.setBorderLeft(BorderStyle.MEDIUM);
-        hs.setBorderRight(BorderStyle.MEDIUM);
+        hs.setFillForegroundColor(
+                org.apache.poi.ss.usermodel.IndexedColors.YELLOW.getIndex());
+        hs.setFillPattern(
+                org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
+        setMedium(hs);
 
         Font nf = wb.createFont();
         nf.setFontName("Calibri");
@@ -172,14 +168,41 @@ public class ReportHelper {
         s.setBorderRight(BorderStyle.THIN);
     }
 
-    public static void share(Context ctx, File f) {
-        Uri uri = FileProvider.getUriForFile(ctx,
-                ctx.getPackageName() + ".fileprovider", f);
+    private static void setMedium(CellStyle s) {
+        s.setBorderTop(BorderStyle.MEDIUM);
+        s.setBorderBottom(BorderStyle.MEDIUM);
+        s.setBorderLeft(BorderStyle.MEDIUM);
+        s.setBorderRight(BorderStyle.MEDIUM);
+    }
+
+    public static void share(Context c, File f) {
+        share(c, f, null);
+    }
+
+    /** caption — подпись к файлу (null — поведение отчёта, как раньше) */
+    public static void share(Context c, File f, String caption) {
+        Uri uri = FileProvider.getUriForFile(c,
+                c.getPackageName() + ".fileprovider", f);
         Intent i = new Intent(Intent.ACTION_SEND);
-        i.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        i.setType(mimeOf(f));
         i.putExtra(Intent.EXTRA_STREAM, uri);
-        i.putExtra(Intent.EXTRA_SUBJECT, "ОТЧЕТ ПО РАСПРЕДАМ");
+        if (caption != null) {
+            i.putExtra(Intent.EXTRA_SUBJECT, caption);
+            i.putExtra(Intent.EXTRA_TEXT, caption);
+        } else {
+            i.putExtra(Intent.EXTRA_TEXT, "Отчет по распредам");
+        }
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        ctx.startActivity(Intent.createChooser(i, "Отправить отчёт"));
+        c.startActivity(Intent.createChooser(i,
+                caption != null ? caption : "Отправить отчёт"));
+    }
+
+    private static String mimeOf(File f) {
+        String n = f.getName().toLowerCase();
+        if (n.endsWith(".xlsx"))
+            return "application/vnd.openxmlformats-officedocument."
+                    + "spreadsheetml.sheet";
+        if (n.endsWith(".pdf")) return "application/pdf";
+        return "application/octet-stream";
     }
 }

@@ -273,7 +273,14 @@ public class AfhnEditActivity extends AppCompatActivity {
                     String stName = getSharedPreferences("app", MODE_PRIVATE)
                             .getString("st_name", "");
                     final File f = AfhnPdfHelper.build(self, r, stName);
-                    runOnUiThread(() -> ReportHelper.share(self, f));
+                    String st = r.storeName == null ? "" : r.storeName.trim();
+                    String tm = r.tmcName == null ? "" : r.tmcName.trim();
+                    String firstStore = st.isEmpty() ? "" : st.split("\\s+")[0];
+                    String firstTmc = tm.isEmpty() ? "" : tm.split("\\s+")[0];
+                    final String caption = firstTmc.isEmpty()
+                            ? firstStore : firstStore + " " + firstTmc;
+                    runOnUiThread(() ->
+                            ReportHelper.share(self, f, caption));
                 } catch (Exception e) {
                     runOnUiThread(() -> Toast.makeText(self,
                             "Ошибка PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show());
