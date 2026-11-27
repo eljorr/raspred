@@ -190,7 +190,7 @@ public class ReportHelper {
             i.putExtra(Intent.EXTRA_SUBJECT, caption);
             i.putExtra(Intent.EXTRA_TEXT, caption);
         } else {
-            i.putExtra(Intent.EXTRA_TEXT, "Отчет по распредам");
+            i.putExtra(Intent.EXTRA_SUBJECT, "ОТЧЕТ ПО РАСПРЕДАМ");
         }
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         c.startActivity(Intent.createChooser(i,
