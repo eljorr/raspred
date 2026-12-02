@@ -1,6 +1,6 @@
 {
-  "versionCode": 51,
-  "versionName": "51",
-  "apkUrl": "",
-  "notes": ""
+  "versionCode": 52,
+  "versionName": "52",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v52/app-release.apk",
+  "notes": "Резервная копия теперь содержит базу, настройки и подпись"
 }
