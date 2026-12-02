@@ -105,15 +105,12 @@ public class SettingsActivity extends BaseNavActivity {
         EditText etEngName = findViewById(R.id.etEngName);
         EditText etZgiPos = findViewById(R.id.etZgiPos);
         EditText etZgiName = findViewById(R.id.etZgiName);
-        // дефолты — при первом открытии; пустое поле = вернётся дефолт в PDF
-        if (prefs.getString("afhn_eng_pos", "").isEmpty())
-            etEngPos.setText("Инженер ДТО");
-        if (prefs.getString("afhn_eng_name", "").isEmpty())
-            etEngName.setText("Попов С. А.");
-        if (prefs.getString("afhn_zgi_pos", "").isEmpty())
-            etZgiPos.setText("ЗГИ ДТО");
-        if (prefs.getString("afhn_zgi_name", "").isEmpty())
-            etZgiName.setText("Прончило Е. В.");
+        // показываем сохранённое или дефолт
+        etEngPos.setText(orDefault(prefs, "afhn_eng_pos", "Инженер ДТО"));
+        etEngName.setText(orDefault(prefs, "afhn_eng_name", "Попов С. А."));
+        etZgiPos.setText(orDefault(prefs, "afhn_zgi_pos", "ЗГИ ДТО"));
+        etZgiName.setText(orDefault(prefs, "afhn_zgi_name", "Прончило Е. В."));
+
         etEngPos.addTextChangedListener(savePrefs(prefs, "afhn_eng_pos"));
         etEngName.addTextChangedListener(savePrefs(prefs, "afhn_eng_name"));
         etZgiPos.addTextChangedListener(savePrefs(prefs, "afhn_zgi_pos"));
@@ -153,6 +150,11 @@ public class SettingsActivity extends BaseNavActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
         }
+    }
+    private static String orDefault(android.content.SharedPreferences p,
+                                    String key, String def) {
+        String v = p.getString(key, "").trim();
+        return v.isEmpty() ? def : v;
     }
     private TextWatcher savePrefs(final android.content.SharedPreferences prefs,
                                   final String key) {
