@@ -10,8 +10,8 @@ android {
         applicationId "com.example.raspred"
         minSdk 26
         targetSdk 34
-        versionCode 25
-        versionName "2.5"
+        versionCode 50
+        versionName "49.1"
     }
 
     buildTypes {
@@ -31,6 +31,11 @@ android {
                          'META-INF/NOTICE', 'META-INF/NOTICE.txt', 'META-INF/DEPENDENCIES.txt']
         }
     }
+
+    buildFeatures {
+        buildConfig true
+    }
+
 }
 
 dependencies {

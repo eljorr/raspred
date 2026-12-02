@@ -19,6 +19,8 @@ import com.example.raspred.data.AppDatabase;
 import com.example.raspred.io.ImportHelper;
 import com.example.raspred.io.ReportHelper;
 import com.example.raspred.data.Record;
+import com.example.raspred.BuildConfig;
+import android.widget.TextView;
 
 import java.io.File;
 import androidx.appcompat.app.AlertDialog;
@@ -112,6 +114,9 @@ public class SettingsActivity extends BaseNavActivity {
         findViewById(R.id.btnSignature).setOnClickListener(v ->
                 startActivityForResult(new Intent(this, SignatureActivity.class),
                         REQ_SIGNATURE));
+
+        TextView tvVersion = findViewById(R.id.tvVersion);
+        tvVersion.setText("Версия " + BuildConfig.VERSION_NAME);
     }
     private void requestRestore() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
