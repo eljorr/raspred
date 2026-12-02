@@ -222,6 +222,19 @@ public class SettingsActivity extends BaseNavActivity {
         String v = p.getString(key, "").trim();
         return v.isEmpty() ? def : v;
     }
+    private static void putEntry(java.util.zip.ZipOutputStream zo, String name,
+                                 InputStream in) throws Exception {
+        zo.putNextEntry(new java.util.zip.ZipEntry(name));
+        copyStream(in, zo);
+        zo.closeEntry();
+    }
+
+    private static void copyStream(InputStream in, OutputStream out) throws Exception {
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    }
+
     private TextWatcher savePrefs(final android.content.SharedPreferences prefs,
                                   final String key) {
         return new TextWatcher() {
@@ -262,13 +275,22 @@ public class SettingsActivity extends BaseNavActivity {
                                     .query("PRAGMA wal_checkpoint(FULL)");
                     ck.moveToFirst();
                     ck.close();
-                    File src = getDatabasePath("raspred.db");
-                    try (InputStream in = new FileInputStream(src);
-                         OutputStream out = getContentResolver()
-                                 .openOutputStream(data.getData())) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    try (java.util.zip.ZipOutputStream zo =
+                                 new java.util.zip.ZipOutputStream(
+                                         getContentResolver().openOutputStream(data.getData()))) {
+                        putEntry(zo, "raspred.db",
+                                new FileInputStream(getDatabasePath("raspred.db")));
+                        // все настройки приложения одним файлом
+                        org.json.JSONObject jp = new org.json.JSONObject();
+                        for (java.util.Map.Entry<String, ?> e : getSharedPreferences(
+                                "app", MODE_PRIVATE).getAll().entrySet())
+                            jp.put(e.getKey(), String.valueOf(e.getValue()));
+                        zo.putNextEntry(new java.util.zip.ZipEntry("prefs.json"));
+                        zo.write(jp.toString().getBytes("UTF-8"));
+                        zo.closeEntry();
+                        File sig = new File(getFilesDir(), "signature.png");
+                        if (sig.exists())
+                            putEntry(zo, "signature.png", new FileInputStream(sig));
                     }
                     runOnUiThread(() -> Toast.makeText(this,
                             "Копия сохранена", Toast.LENGTH_SHORT).show());
@@ -279,40 +301,82 @@ public class SettingsActivity extends BaseNavActivity {
             });
             return;
         }
+
         if (requestCode == REQ_RESTORE) {
-            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
             final android.net.Uri uri = data.getData();
             app.io.execute(() -> {
                 try (InputStream in = getContentResolver().openInputStream(uri)) {
-                    File tmp = new File(getCacheDir(), "restore.db");
+                    File tmp = new File(getCacheDir(), "restore.bin");
                     try (OutputStream out = new FileOutputStream(tmp)) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        copyStream(in, out);
+                    }
+                    // новый формат — zip (база + настройки + подпись),
+                    // старый — чистый файл базы; поддерживаем оба
+                    boolean isZip;
+                    try (InputStream zi = new FileInputStream(tmp)) {
+                        byte[] m = new byte[2];
+                        isZip = zi.read(m) == 2 && m[0] == 'P' && m[1] == 'K';
                     }
                     AppDatabase.closeInstance();
                     File dbFile = getDatabasePath("raspred.db");
                     new File(dbFile.getParentFile(), "raspred.db-wal").delete();
                     new File(dbFile.getParentFile(), "raspred.db-shm").delete();
-                    try (InputStream tin = new FileInputStream(tmp);
-                         OutputStream out = new FileOutputStream(dbFile)) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = tin.read(buf)) > 0) out.write(buf, 0, n);
+                    org.json.JSONObject jp = null;
+                    if (isZip) {
+                        try (java.util.zip.ZipInputStream zin =
+                                     new java.util.zip.ZipInputStream(new FileInputStream(tmp))) {
+                            java.util.zip.ZipEntry ze;
+                            while ((ze = zin.getNextEntry()) != null) {
+                                if (ze.getName().equals("raspred.db")) {
+                                    try (OutputStream out = new FileOutputStream(dbFile)) {
+                                        copyStream(zin, out);
+                                    }
+                                } else if (ze.getName().equals("signature.png")) {
+                                    try (OutputStream out = new FileOutputStream(
+                                            new File(getFilesDir(), "signature.png"))) {
+                                        copyStream(zin, out);
+                                    }
+                                } else if (ze.getName().equals("prefs.json")) {
+                                    java.io.ByteArrayOutputStream bo =
+                                            new java.io.ByteArrayOutputStream();
+                                    copyStream(zin, bo);
+                                    jp = new org.json.JSONObject(bo.toString("UTF-8"));
+                                }
+                            }
+                        }
+                        if (jp != null) {
+                            android.content.SharedPreferences.Editor ed =
+                                    getSharedPreferences("app", MODE_PRIVATE).edit();
+                            ed.clear();
+                            java.util.Iterator<String> it = jp.keys();
+                            while (it.hasNext()) {
+                                String k = it.next();
+                                if (k.equals("dark_theme"))
+                                    ed.putBoolean(k, "true".equals(jp.getString(k)));
+                                else
+                                    ed.putString(k, jp.getString(k));
+                            }
+                            ed.apply();
+                        }
+                    } else {
+                        try (InputStream tin = new FileInputStream(tmp);
+                             OutputStream out = new FileOutputStream(dbFile)) {
+                            copyStream(tin, out);
+                        }
                     }
                     tmp.delete();
                     runOnUiThread(() -> {
                         Toast.makeText(this, "База восстановлена", Toast.LENGTH_SHORT).show();
                         new android.os.Handler(android.os.Looper.getMainLooper())
                                 .postDelayed(() -> {
-                            Intent i = getPackageManager()
-                                    .getLaunchIntentForPackage(getPackageName());
-                            if (i != null)
-                                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                                        | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                            startActivity(i);
-                            Runtime.getRuntime().exit(0);
-                        }, 800);
+                                    Intent i = getPackageManager()
+                                            .getLaunchIntentForPackage(getPackageName());
+                                    if (i != null)
+                                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                                | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                                    startActivity(i);
+                                    Runtime.getRuntime().exit(0);
+                                }, 800);
                     });
                 } catch (Exception e) {
                     runOnUiThread(() -> Toast.makeText(this,
