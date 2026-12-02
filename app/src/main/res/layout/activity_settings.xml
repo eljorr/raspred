@@ -196,6 +196,15 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/rowUpdate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:text="Проверить обновления"
+            android:textSize="16sp" />
+
+        <TextView
             android:id="@+id/tvVersion"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

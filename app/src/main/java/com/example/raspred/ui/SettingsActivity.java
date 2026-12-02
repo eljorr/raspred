@@ -14,6 +14,8 @@ import android.widget.ImageView;
 import android.widget.Button;
 import android.widget.LinearLayout;
 
+import android.content.Context;
+
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.example.raspred.App;
@@ -21,6 +23,7 @@ import com.example.raspred.R;
 import com.example.raspred.data.AppDatabase;
 import com.example.raspred.io.ImportHelper;
 import com.example.raspred.BuildConfig;
+import com.example.raspred.io.UpdateChecker;
 import android.widget.TextView;
 
 import java.io.File;
@@ -125,9 +128,72 @@ public class SettingsActivity extends BaseNavActivity {
                     ? "Состав комиссии АФН ▴" : "Состав комиссии АФН ▾");
         });
 
+        findViewById(R.id.rowUpdate).setOnClickListener(v -> {
+            Toast.makeText(this, "Проверяю обновления…", Toast.LENGTH_SHORT).show();
+            app.io.execute(() -> UpdateChecker.fetch((info, err) -> {
+                if (err != null) {
+                    runOnUiThread(() -> Toast.makeText(this,
+                            "Не удалось проверить обновления: " + err,
+                            Toast.LENGTH_LONG).show());
+                    return;
+                }
+                runOnUiThread(() -> {
+                    if (info.versionCode <= BuildConfig.VERSION_CODE) {
+                        Toast.makeText(this,
+                                "У вас последняя версия (" + BuildConfig.VERSION_NAME + ")",
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    new AlertDialog.Builder(this)
+                            .setTitle("Доступно обновление " + info.versionName)
+                            .setMessage(info.notes.isEmpty()
+                                    ? "Установить обновление?" : info.notes)
+                            .setPositiveButton("Установить", (d, w) ->
+                                    app.io.execute(() -> {
+                                        try {
+                                            File apk = UpdateChecker.download(this, info);
+                                            runOnUiThread(() -> install(this, apk));
+                                        } catch (Exception e) {
+                                            runOnUiThread(() -> Toast.makeText(this,
+                                                    "Ошибка загрузки: " + e.getMessage(),
+                                                    Toast.LENGTH_SHORT).show());
+                                        }
+                                    }))
+                            .setNegativeButton("Позже", null)
+                            .show();
+                });
+            }));
+        });
+
         TextView tvVersion = findViewById(R.id.tvVersion);
         tvVersion.setText("Версия " + BuildConfig.VERSION_NAME);
     }
+
+    private void install(Context c, File apk) {
+        if (android.os.Build.VERSION.SDK_INT >= 26
+                && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this,
+                    "Разрешите установку для этого приложения и повторите",
+                    Toast.LENGTH_LONG).show();
+            Intent s = new Intent(android.provider.Settings
+                    .ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            s.setData(android.net.Uri.parse("package:" + getPackageName()));
+            try { startActivity(s); } catch (Exception ignored) { }
+            return;
+        }
+        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c,
+                c.getPackageName() + ".fileprovider", apk);
+        Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+        i.setDataAndType(uri, "application/vnd.android.package-archive");
+        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Установщик не найден", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+
     private void requestRestore() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
