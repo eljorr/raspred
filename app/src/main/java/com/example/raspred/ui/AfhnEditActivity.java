@@ -9,6 +9,7 @@ import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -33,10 +34,15 @@ public class AfhnEditActivity extends AppCompatActivity {
 
     private App app;
     private AppDatabase db;
-    private AutoCompleteTextView actStore, actCode, actName, etDefect;
+    private AutoCompleteTextView actStore, actCode, actName;
+    private EditText etDefect;
+    private TextView tvDefectHints;
+    private List<String> defects = new ArrayList<>();
     private EditText etAddress;
     private Button btnSave, btnPdf;
     private Button btnView;
+    private Button btnCancel;
+
     private List<Store> stores = new ArrayList<>();
     private List<Tmc> tmcs = new ArrayList<>();
     private Afhn cur;
@@ -62,6 +68,11 @@ public class AfhnEditActivity extends AppCompatActivity {
         btnSave = findViewById(R.id.btnSave);
         btnPdf = findViewById(R.id.btnPdf);
         btnView = findViewById(R.id.btnView);
+        btnCancel = findViewById(R.id.btnCancel);
+        btnCancel.setOnClickListener(v -> cancel());
+        etDefect = findViewById(R.id.etDefect);
+        tvDefectHints = findViewById(R.id.tvDefectHints);
+        tvDefectHints.setOnClickListener(v -> showDefectHints());
 
         final EditText etFixedDate = findViewById(R.id.etFixedDate);
         showDate(etFixedDate);
@@ -205,12 +216,20 @@ public class AfhnEditActivity extends AppCompatActivity {
     private void loadDefects() {
         app.io.execute(() -> {
             List<String> ds = db.recordDao().allDefects();
-            runOnUiThread(() -> {
-                etDefect.setAdapter(new ArrayAdapter<>(this,
-                        android.R.layout.simple_dropdown_item_1line, ds));
-                setupOnTap(etDefect);
-            });
+            runOnUiThread(() -> defects = ds);
         });
+    }
+
+    private void showDefectHints() {
+        if (defects.isEmpty()) {
+            Toast.makeText(this, "Пока нет подсказок", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] arr = defects.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Ранее введённые дефекты")
+                .setItems(arr, (d, w) -> etDefect.setText(arr[w]))
+                .show();
     }
 
     private void save(final boolean pdfAfter, final boolean viewOnly) {
@@ -299,4 +318,38 @@ public class AfhnEditActivity extends AppCompatActivity {
             }
         });
     }
+    private static String txt(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    /** true, если форма изменена относительно сохранённого состояния */
+    private boolean isDirty() {
+        if (cur == null) {
+            return !txt(actStore.getText().toString()).isEmpty()
+                    || !txt(etAddress.getText().toString()).isEmpty()
+                    || !txt(actCode.getText().toString()).isEmpty()
+                    || !txt(actName.getText().toString()).isEmpty()
+                    || !txt(etDefect.getText().toString()).isEmpty()
+                    || fixedDate != 0;
+        }
+        return !txt(actStore.getText().toString()).equals(txt(cur.storeName))
+                || !txt(etAddress.getText().toString()).equals(txt(cur.storeAddress))
+                || !txt(actCode.getText().toString()).equals(txt(cur.tmcCode))
+                || !txt(actName.getText().toString()).equals(txt(cur.tmcName))
+                || !txt(etDefect.getText().toString()).equals(txt(cur.defect))
+                || fixedDate != cur.fixedDate;
+    }
+
+    private void cancel() {
+        if (isDirty()) {
+            new AlertDialog.Builder(this)
+                    .setMessage("Закрыть без сохранения?")
+                    .setPositiveButton("Не сохранять", (d, w) -> finish())
+                    .setNegativeButton("Остаться", null)
+                    .show();
+        } else {
+            finish();
+        }
+    }
+
 }

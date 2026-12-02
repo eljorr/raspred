@@ -45,29 +45,68 @@
             android:hint="Наименование ТМЦ"
             android:inputType="text" />
 
-        <AutoCompleteTextView
+        <EditText
             android:id="@+id/etDefect"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:hint="Описание неисправности"
-            android:inputType="textMultiLine|textCapSentences" />
+            android:layout_height="wrap_content"
+            android:minLines="3"
+            android:gravity="top"
+            android:inputType="textMultiLine|textCapSentences"
+            android:hint="Описание неисправности" />
 
-        <Button
-            android:id="@+id/btnPdf"
+        <TextView
+            android:id="@+id/tvDefectHints"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:text="Подсказки дефектов из распредов"
+            android:textColor="#2196F3"
+            android:textSize="13sp" />
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Выгрузить в PDF" />
-        <Button
-            android:id="@+id/btnView"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSave"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:text="Сохранить" />
+
+            <Button
+                android:id="@+id/btnCancel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:text="Отмена" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Показать акт" />
-        <Button
-            android:id="@+id/btnSave"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Сохранить" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPdf"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:text="Выгрузить в PDF" />
+
+            <Button
+                android:id="@+id/btnView"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:text="Показать акт" />
+        </LinearLayout>
+
     </LinearLayout>
 </ScrollView>

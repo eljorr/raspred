@@ -80,7 +80,6 @@ public class RecordEditActivity extends AppCompatActivity {
 
     private EditText etDamage;
 
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -99,6 +98,8 @@ public class RecordEditActivity extends AppCompatActivity {
         spStatus = findViewById(R.id.spStatus);
         btnSave = findViewById(R.id.btnSave);
         btnAddTmc = findViewById(R.id.btnAddTmc);
+        Button btnCancel = findViewById(R.id.btnCancel);
+        btnCancel.setOnClickListener(v -> cancel());
 
         EditText etFixedDate = findViewById(R.id.etFixedDate);
         showFixedDate(etFixedDate);
@@ -117,7 +118,6 @@ public class RecordEditActivity extends AppCompatActivity {
                     c.get(java.util.Calendar.MONTH),
                     c.get(java.util.Calendar.DAY_OF_MONTH)).show();
         });
-        final LinearLayout llFinal = findViewById(R.id.llFinal);
         EditText etDocDate = findViewById(R.id.etDocDate);
         showDocDate(etDocDate);
         etDocDate.setOnClickListener(v -> {
@@ -134,15 +134,6 @@ public class RecordEditActivity extends AppCompatActivity {
                     c.get(java.util.Calendar.YEAR),
                     c.get(java.util.Calendar.MONTH),
                     c.get(java.util.Calendar.DAY_OF_MONTH)).show();
-        });
-
-        spStatus.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
-                Object sel = spStatus.getSelectedItem();
-                boolean fin = "Завершен".equals(sel == null ? "" : sel.toString());
-                llFinal.setVisibility(fin ? View.VISIBLE : View.GONE);
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> p) { }
         });
 
         loadStatuses();
@@ -210,6 +201,67 @@ public class RecordEditActivity extends AppCompatActivity {
         });
 
         btnSave.setOnClickListener(v -> save(false));
+    }
+    private static String txt(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    /** true, если форма изменена относительно сохранённого состояния */
+    private boolean isDirty() {
+        String status = spStatus.getSelectedItem() == null
+                ? "" : spStatus.getSelectedItem().toString();
+        Double dmg = parseDamage();
+        Double curDmg = cur == null ? null : cur.damage;
+        boolean damageChanged = (dmg == null) != (curDmg == null)
+                || (dmg != null && curDmg != null
+                && Math.abs(dmg - curDmg) > 0.001);
+        if (cur == null) {
+            return !txt(actStore.getText().toString()).isEmpty()
+                    || !txt(etAddress.getText().toString()).isEmpty()
+                    || !txt(actSv.getText().toString()).isEmpty()
+                    || !txt(actCode.getText().toString()).isEmpty()
+                    || !txt(actName.getText().toString()).isEmpty()
+                    || !txt(etDefect.getText().toString()).isEmpty()
+                    || !txt(etDamage.getText().toString()).isEmpty()
+                    || !txt(((EditText) findViewById(R.id.etInternalNo))
+                    .getText().toString()).isEmpty()
+                    || fixedDate != 0
+                    || docDate != 0
+                    || damageChanged;
+        }
+        return !txt(actStore.getText().toString())
+                .equals(txt(cur.storeName))
+                || !txt(etAddress.getText().toString())
+                .equals(txt(cur.storeAddress))
+                || !txt(actSv.getText().toString())
+                .equals(txt(cur.supervisor))
+                || !txt(actCode.getText().toString())
+                .equals(txt(cur.tmcCode))
+                || !txt(actName.getText().toString())
+                .equals(txt(cur.tmcName))
+                || !txt(etDefect.getText().toString())
+                .equals(txt(cur.defect))
+                || !txt(((EditText) findViewById(R.id.etInternalNo))
+                .getText().toString())
+                .equals(txt(cur.internalNo))
+                || fixedDate != cur.fixedDate
+                || docDate != cur.docDate
+                || damageChanged
+                || !status.equals(txt(cur.status))
+                || !newPhotos.isEmpty()
+                || !removedPhotos.isEmpty();
+    }
+
+    private void cancel() {
+        if (isDirty()) {
+            new AlertDialog.Builder(this)
+                    .setMessage("Закрыть без сохранения?")
+                    .setPositiveButton("Не сохранять", (d, w) -> finish())
+                    .setNegativeButton("Остаться", null)
+                    .show();
+        } else {
+            finish();
+        }
     }
 
     private void showFixedDate(EditText e) {
@@ -509,7 +561,7 @@ public class RecordEditActivity extends AppCompatActivity {
         final Tmc exact = f;
         if (exact != null) {
             setQuiet(() -> actName.setText(exact.name));
-            btnAddTmc.setVisibility(View.GONE);
+            btnAddTmc.setVisibility(View.VISIBLE);
         } else {
             btnAddTmc.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
         }
