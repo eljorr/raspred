@@ -16,6 +16,8 @@ import com.example.raspred.R;
 
 public abstract class BaseNavActivity extends AppCompatActivity {
 
+    protected boolean isRootScreen = false;
+
     private DrawerLayout drawer;
     private FrameLayout navContent;
 
@@ -39,7 +41,17 @@ public abstract class BaseNavActivity extends AppCompatActivity {
                 this, drawer, toolbar,
                 R.string.nav_drawer_open, R.string.nav_drawer_close);
         drawer.addDrawerListener(toggle);
-        toggle.syncState(); // рисует «три полоски» слева от заголовка
+
+        if (!isRootScreen) {
+            // не корневой экран: стрелка «Назад» вместо гамбургера,
+            // боковая панель остаётся доступной свайпом от края
+            toggle.setDrawerIndicatorEnabled(false);
+            toggle.syncState();
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+            toolbar.setNavigationOnClickListener(v -> finish());
+        } else {
+            toggle.syncState(); // рисует «три полоски» слева от заголовка
+        }
 
         NavigationView nav = findViewById(R.id.navView);
         nav.setNavigationItemSelectedListener(item -> {

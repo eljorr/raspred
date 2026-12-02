@@ -56,6 +56,7 @@ public class MainActivity extends BaseNavActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        isRootScreen = true;
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         setTitle("Распреды");

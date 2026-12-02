@@ -40,6 +40,7 @@ public class AfhnActivity extends BaseNavActivity {
 
     @Override
     protected void onCreate(Bundle s) {
+        isRootScreen = true;
         super.onCreate(s);
         setContentView(R.layout.activity_afhn);
         setTitle("АФН");
