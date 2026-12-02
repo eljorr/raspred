@@ -34,17 +34,6 @@
             android:textSize="13sp" />
 
         <TextView
-            android:id="@+id/rowReport"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_report_row"
-            android:padding="16dp"
-            android:text="Выгрузить отчёт"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/rowBackup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

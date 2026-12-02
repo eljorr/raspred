@@ -15,4 +15,8 @@
     <item
         android:id="@+id/miSettings"
         android:title="Настройки" />
+    <item
+        android:id="@+id/action_report"
+        android:title="Выгрузить отчёт"
+        android:showAsAction="never" />
 </menu>

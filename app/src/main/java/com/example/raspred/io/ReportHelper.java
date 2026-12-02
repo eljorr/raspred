@@ -1,4 +1,6 @@
 package com.example.raspred.io;
+import com.example.raspred.App;
+import com.example.raspred.data.AppDatabase;
 
 import android.content.Context;
 import android.content.Intent;
@@ -7,6 +9,7 @@ import android.net.Uri;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.raspred.data.Record;
 
@@ -210,6 +213,23 @@ public class ReportHelper {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         c.startActivity(Intent.createChooser(i,
                 caption != null ? caption : "Отправить отчёт"));
+    }
+
+    /** Построить и отправить отчёт; фоновая работа внутри */
+    public static void export(final AppCompatActivity a) {
+        final App app = (App) a.getApplication();
+        final AppDatabase db = AppDatabase.get(a);
+        Toast.makeText(a, "Готовлю отчёт…", Toast.LENGTH_SHORT).show();
+        app.io.execute(() -> {
+            try {
+                List<Record> all = db.recordDao().all();
+                final File f = build(a, filterReport(all));
+                a.runOnUiThread(() -> share(a, f));
+            } catch (Exception e) {
+                a.runOnUiThread(() -> Toast.makeText(a,
+                        "Ошибка отчёта: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+            }
+        });
     }
 
     private static String mimeOf(File f) {

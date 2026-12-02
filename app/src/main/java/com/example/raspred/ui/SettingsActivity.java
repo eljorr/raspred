@@ -17,8 +17,6 @@ import com.example.raspred.App;
 import com.example.raspred.R;
 import com.example.raspred.data.AppDatabase;
 import com.example.raspred.io.ImportHelper;
-import com.example.raspred.io.ReportHelper;
-import com.example.raspred.data.Record;
 import com.example.raspred.BuildConfig;
 import android.widget.TextView;
 
@@ -52,21 +50,6 @@ public class SettingsActivity extends BaseNavActivity {
 
         findViewById(R.id.rowImport).setOnClickListener(v ->
                 requestImport(ImportHelper.TARGET_STORES));
-
-        findViewById(R.id.rowReport).setOnClickListener(v -> {
-            Toast.makeText(this, "Готовлю отчёт…", Toast.LENGTH_SHORT).show();
-            app.io.execute(() -> {
-                try {
-                    List<Record> all = db.recordDao().all();
-                    final File f = ReportHelper.build(SettingsActivity.this,
-                            ReportHelper.filterReport(all));
-                    runOnUiThread(() -> ReportHelper.share(SettingsActivity.this, f));
-                } catch (Exception e) {
-                    runOnUiThread(() -> Toast.makeText(this,
-                            "Ошибка отчёта: " + e.getMessage(), Toast.LENGTH_SHORT).show());
-                }
-            });
-        });
 
         findViewById(R.id.rowBackup).setOnClickListener(v -> {
             String fn = "raspred_backup_"

@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.view.MenuItem;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.raspred.R;
+import com.example.raspred.io.ReportHelper;
 
 public class NavHelper {
 
@@ -43,6 +44,10 @@ public class NavHelper {
         }
         if (id == R.id.miSettings) {
             a.startActivity(new Intent(a, SettingsActivity.class));
+            return true;
+        }
+        if (id == R.id.action_report) {
+            if (a instanceof MainActivity) ReportHelper.export(a);
             return true;
         }
         return false;

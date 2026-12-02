@@ -17,7 +17,7 @@ import com.example.raspred.R;
 public abstract class BaseNavActivity extends AppCompatActivity {
 
     protected boolean isRootScreen = false;
-
+    protected boolean showReportItem = false;
     private DrawerLayout drawer;
     private FrameLayout navContent;
 
@@ -66,6 +66,8 @@ public abstract class BaseNavActivity extends AppCompatActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_main, menu);
+        MenuItem rep = menu.findItem(R.id.action_report);
+        if (rep != null) rep.setVisible(showReportItem);
         return true;
     }
 
