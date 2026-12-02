@@ -103,6 +103,67 @@
                 android:scaleType="fitCenter" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tvCommissionToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:text="Состав комиссии АФН ▾"
+            android:textColor="#1E88E5"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:id="@+id/llCommission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Первый подписант"
+                android:textSize="14sp" />
+
+            <EditText
+                android:id="@+id/etEngPos"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:inputType="text"
+                android:hint="Должность (Инженер ДТО)" />
+
+            <EditText
+                android:id="@+id/etEngName"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:inputType="text"
+                android:hint="ФИО (Попов С. А.)" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Второй подписант"
+                android:textSize="14sp" />
+
+            <EditText
+                android:id="@+id/etZgiPos"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:inputType="text"
+                android:hint="Должность (ЗГИ ДТО)" />
+
+            <EditText
+                android:id="@+id/etZgiName"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:inputType="text"
+                android:hint="ФИО (Прончило Е. В.)" />
+        </LinearLayout>
+
 
         <TextView
             android:layout_width="wrap_content"

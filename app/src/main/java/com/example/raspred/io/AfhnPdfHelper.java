@@ -42,6 +42,11 @@ public class AfhnPdfHelper {
 
         SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy", Locale.getDefault());
         String date = df.format(new Date(a.fixedDate));
+        String engPos  = pref(c, "afhn_eng_pos",  "Инженер ДТО");
+        String engName = pref(c, "afhn_eng_name", "Попов С. А.");
+        String zgiPos  = pref(c, "afhn_zgi_pos",  "ЗГИ ДТО");
+        String zgiName = pref(c, "afhn_zgi_name", "Прончило Е. В.");
+
 
         // Заголовок — крупный текст без рамки (как в шаблоне)
         cv.drawText("Акт фиксации неисправности ТМЦ от " + date, 78, 79, f18);
@@ -93,13 +98,14 @@ public class AfhnPdfHelper {
                 fioC, sigC, roleC, 527, 0);
         drawSignature(c, cv, 527, sig0, sig1);
 
-        // Блок 2 — Инженер ДТО
-        commissionBlock(cv, ln, f11, f9, "Инженер ДТО", "Попов С. А.",
+        // Блок 2 — Инженер ДТО (из настроек)
+        commissionBlock(cv, ln, f11, f9, engPos, engName,
                 fioC, sigC, roleC, 586, 0);
 
-        // Блок 3 — ЗГИ ДТО
-        commissionBlock(cv, ln, f11, f9, "ЗГИ ДТО", "Прончило Е. В.",
+        // Блок 3 — ЗГИ ДТО (из настроек)
+        commissionBlock(cv, ln, f11, f9, zgiPos, zgiName,
                 fioC, sigC, roleC, 631.7f, 0);
+
 
         doc.finishPage(page);
         File out = new File(c.getCacheDir(), fileName(a, stName));
@@ -121,6 +127,13 @@ public class AfhnPdfHelper {
         String name = (firstToken(a.storeName) + " " + tmcWord + " "
                 + firstToken(stName)).trim();
         return name.replaceAll("[\\\\/:*?\"<>|]", "") + ".pdf";
+    }
+
+    /** Значение из настроек; пустое = дефолт из шаблона */
+    private static String pref(Context c, String key, String def) {
+        String v = c.getSharedPreferences("app", Context.MODE_PRIVATE)
+                .getString(key, "").trim();
+        return v.isEmpty() ? def : v;
     }
 
     /** Блок комиссии: должность и имя над линией, подсказки под ней */

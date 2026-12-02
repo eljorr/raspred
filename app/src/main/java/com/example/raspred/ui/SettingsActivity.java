@@ -3,6 +3,8 @@ package com.example.raspred.ui;
 import android.content.Intent;
 import android.os.Bundle;
 import androidx.appcompat.widget.SwitchCompat;
+
+import android.view.View;
 import android.widget.Toast;
 import android.widget.EditText;
 import android.text.Editable;
@@ -10,6 +12,7 @@ import android.text.TextWatcher;
 import android.graphics.BitmapFactory;
 import android.widget.ImageView;
 import android.widget.Button;
+import android.widget.LinearLayout;
 
 import androidx.appcompat.app.AppCompatDelegate;
 
@@ -97,6 +100,33 @@ public class SettingsActivity extends BaseNavActivity {
         findViewById(R.id.btnSignature).setOnClickListener(v ->
                 startActivityForResult(new Intent(this, SignatureActivity.class),
                         REQ_SIGNATURE));
+
+        EditText etEngPos = findViewById(R.id.etEngPos);
+        EditText etEngName = findViewById(R.id.etEngName);
+        EditText etZgiPos = findViewById(R.id.etZgiPos);
+        EditText etZgiName = findViewById(R.id.etZgiName);
+        // дефолты — при первом открытии; пустое поле = вернётся дефолт в PDF
+        if (prefs.getString("afhn_eng_pos", "").isEmpty())
+            etEngPos.setText("Инженер ДТО");
+        if (prefs.getString("afhn_eng_name", "").isEmpty())
+            etEngName.setText("Попов С. А.");
+        if (prefs.getString("afhn_zgi_pos", "").isEmpty())
+            etZgiPos.setText("ЗГИ ДТО");
+        if (prefs.getString("afhn_zgi_name", "").isEmpty())
+            etZgiName.setText("Прончило Е. В.");
+        etEngPos.addTextChangedListener(savePrefs(prefs, "afhn_eng_pos"));
+        etEngName.addTextChangedListener(savePrefs(prefs, "afhn_eng_name"));
+        etZgiPos.addTextChangedListener(savePrefs(prefs, "afhn_zgi_pos"));
+        etZgiName.addTextChangedListener(savePrefs(prefs, "afhn_zgi_name"));
+
+        TextView tvCommissionToggle = findViewById(R.id.tvCommissionToggle);
+        final LinearLayout llCommission = findViewById(R.id.llCommission);
+        tvCommissionToggle.setOnClickListener(v -> {
+            boolean show = llCommission.getVisibility() != View.VISIBLE;
+            llCommission.setVisibility(show ? View.VISIBLE : View.GONE);
+            tvCommissionToggle.setText(show
+                    ? "Состав комиссии АФН ▴" : "Состав комиссии АФН ▾");
+        });
 
         TextView tvVersion = findViewById(R.id.tvVersion);
         tvVersion.setText("Версия " + BuildConfig.VERSION_NAME);
