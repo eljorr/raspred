@@ -36,7 +36,7 @@ public class AfhnEditActivity extends AppCompatActivity {
     private AutoCompleteTextView actStore, actCode, actName, etDefect;
     private EditText etAddress;
     private Button btnSave, btnPdf;
-
+    private Button btnView;
     private List<Store> stores = new ArrayList<>();
     private List<Tmc> tmcs = new ArrayList<>();
     private Afhn cur;
@@ -61,6 +61,7 @@ public class AfhnEditActivity extends AppCompatActivity {
         etDefect = findViewById(R.id.etDefect);
         btnSave = findViewById(R.id.btnSave);
         btnPdf = findViewById(R.id.btnPdf);
+        btnView = findViewById(R.id.btnView);
 
         final EditText etFixedDate = findViewById(R.id.etFixedDate);
         showDate(etFixedDate);
@@ -129,8 +130,9 @@ public class AfhnEditActivity extends AppCompatActivity {
             }
         });
 
-        btnSave.setOnClickListener(v -> save(false));
-        btnPdf.setOnClickListener(v -> save(true));
+        btnSave.setOnClickListener(v -> save(false, false));
+        btnPdf.setOnClickListener(v -> save(true, false));
+        btnView.setOnClickListener(v -> save(true, true));
     }
 
     private void showDate(EditText e) {
@@ -211,7 +213,7 @@ public class AfhnEditActivity extends AppCompatActivity {
         });
     }
 
-    private void save(final boolean pdfAfter) {
+    private void save(final boolean pdfAfter, final boolean viewOnly) {
         String sn = actStore.getText().toString().trim();
         String code = actCode.getText().toString().trim();
         if (sn.isEmpty()) {
@@ -273,14 +275,18 @@ public class AfhnEditActivity extends AppCompatActivity {
                     String stName = getSharedPreferences("app", MODE_PRIVATE)
                             .getString("st_name", "");
                     final File f = AfhnPdfHelper.build(self, r, stName);
-                    String st = r.storeName == null ? "" : r.storeName.trim();
-                    String tm = r.tmcName == null ? "" : r.tmcName.trim();
-                    String firstStore = st.isEmpty() ? "" : st.split("\\s+")[0];
-                    String firstTmc = tm.isEmpty() ? "" : tm.split("\\s+")[0];
-                    final String caption = firstTmc.isEmpty()
-                            ? firstStore : firstStore + " " + firstTmc;
-                    runOnUiThread(() ->
-                            ReportHelper.share(self, f, caption));
+                    if (viewOnly) {
+                        runOnUiThread(() -> ReportHelper.view(self, f));
+                    } else {
+                        String st = r.storeName == null ? "" : r.storeName.trim();
+                        String tm = r.tmcName == null ? "" : r.tmcName.trim();
+                        String firstStore = st.isEmpty() ? "" : st.split("\\s+")[0];
+                        String firstTmc = tm.isEmpty() ? "" : tm.split("\\s+")[0];
+                        final String caption = firstTmc.isEmpty()
+                                ? firstStore : firstStore + " " + firstTmc;
+                        runOnUiThread(() ->
+                                ReportHelper.share(self, f, caption));
+                    }
                 } catch (Exception e) {
                     runOnUiThread(() -> Toast.makeText(self,
                             "Ошибка PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show());

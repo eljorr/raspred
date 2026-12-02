@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 
+import android.widget.Toast;
+
 import androidx.core.content.FileProvider;
 
 import com.example.raspred.data.Record;
@@ -174,7 +176,20 @@ public class ReportHelper {
         s.setBorderLeft(BorderStyle.MEDIUM);
         s.setBorderRight(BorderStyle.MEDIUM);
     }
-
+    /** Открыть файл в системном просмотрщике (без «поделиться») */
+    public static void view(Context c, File f) {
+        Uri uri = FileProvider.getUriForFile(c,
+                c.getPackageName() + ".fileprovider", f);
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uri, "application/pdf");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            c.startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(c, "Нет приложения для просмотра PDF",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
     public static void share(Context c, File f) {
         share(c, f, null);
     }
