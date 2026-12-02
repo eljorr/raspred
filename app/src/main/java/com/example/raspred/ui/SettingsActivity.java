@@ -181,15 +181,16 @@ public class SettingsActivity extends BaseNavActivity {
             try { startActivity(s); } catch (Exception ignored) { }
             return;
         }
-        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c,
-                c.getPackageName() + ".fileprovider", apk);
-        Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-        i.setDataAndType(uri, "application/vnd.android.package-archive");
-        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c,
+                    c.getPackageName() + ".fileprovider", apk);
+            Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(i);
         } catch (Exception e) {
-            Toast.makeText(this, "Установщик не найден", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Ошибка запуска установки: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
