@@ -1,6 +1,6 @@
 {
   "versionCode": 54,
   "versionName": "54",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v54/имя_файла.apk",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v54/app-release.apk",
   "notes": "Исправлен запуск установки обновлений"
 }
