@@ -12,6 +12,7 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.graphics.Bitmap;
 
 import androidx.appcompat.app.AlertDialog;
@@ -61,6 +62,7 @@ public class RecordEditActivity extends AppCompatActivity {
 
     private long fixedDate;
     private long docDate;
+
     private static final int REQ_CAMERA = 301;
     private static final int REQ_GALLERY = 302;
 
@@ -79,6 +81,10 @@ public class RecordEditActivity extends AppCompatActivity {
             new java.text.DecimalFormat("#,##0.00");
 
     private EditText etDamage;
+
+    private TextView tvFinalToggle;
+    private LinearLayout llFinal;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,6 +106,14 @@ public class RecordEditActivity extends AppCompatActivity {
         btnAddTmc = findViewById(R.id.btnAddTmc);
         Button btnCancel = findViewById(R.id.btnCancel);
         btnCancel.setOnClickListener(v -> cancel());
+
+        tvFinalToggle = findViewById(R.id.tvFinalToggle);
+        llFinal = findViewById(R.id.llFinal);
+        tvFinalToggle.setOnClickListener(v -> {
+            boolean show = llFinal.getVisibility() != View.VISIBLE;
+            llFinal.setVisibility(show ? View.VISIBLE : View.GONE);
+            tvFinalToggle.setText(show ? "Вн. № распреда ▴" : "Вн. № распреда ▾");
+        });
 
         EditText etFixedDate = findViewById(R.id.etFixedDate);
         showFixedDate(etFixedDate);
@@ -468,6 +482,11 @@ public class RecordEditActivity extends AppCompatActivity {
             docDate = cur.docDate;
 
         });
+
+        boolean hasFinal = !((EditText) findViewById(R.id.etInternalNo))
+                .getText().toString().trim().isEmpty() || docDate != 0;
+        llFinal.setVisibility(hasFinal ? View.VISIBLE : View.GONE);
+        tvFinalToggle.setText(hasFinal ? "Вн. № распреда ▴" : "Вн. № распреда ▾");
 
         showFixedDate(findViewById(R.id.etFixedDate));
         showDocDate(findViewById(R.id.etDocDate));
