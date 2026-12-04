@@ -341,6 +341,14 @@ public class SettingsActivity extends BaseNavActivity {
                         File sig = new File(getFilesDir(), "signature.png");
                         if (sig.exists())
                             putEntry(zo, "signature.png", new FileInputStream(sig));
+                        File phdir = new File(getFilesDir(), "photos");
+                        File[] phs = phdir.listFiles();
+                        if (phs != null)
+                            for (File p : phs)
+                                if (p.isFile())
+                                    putEntry(zo, "photos/" + p.getName(),
+                                            new FileInputStream(p));
+
                     }
                     runOnUiThread(() -> Toast.makeText(this,
                             "Копия сохранена", Toast.LENGTH_SHORT).show());
@@ -378,12 +386,15 @@ public class SettingsActivity extends BaseNavActivity {
                             java.util.zip.ZipEntry ze;
                             while ((ze = zin.getNextEntry()) != null) {
                                 if (ze.getName().equals("raspred.db")) {
-                                    try (OutputStream out = new FileOutputStream(dbFile)) {
+                                    try (OutputStream out =
+                                                 new FileOutputStream(dbFile)) {
                                         copyStream(zin, out);
                                     }
                                 } else if (ze.getName().equals("signature.png")) {
-                                    try (OutputStream out = new FileOutputStream(
-                                            new File(getFilesDir(), "signature.png"))) {
+                                    try (OutputStream out =
+                                                 new FileOutputStream(
+                                                         new File(getFilesDir(),
+                                                                 "signature.png"))) {
                                         copyStream(zin, out);
                                     }
                                 } else if (ze.getName().equals("prefs.json")) {
@@ -391,6 +402,17 @@ public class SettingsActivity extends BaseNavActivity {
                                             new java.io.ByteArrayOutputStream();
                                     copyStream(zin, bo);
                                     jp = new org.json.JSONObject(bo.toString("UTF-8"));
+                                } else if (ze.getName().startsWith("photos/")) {
+                                    File pdir = new File(getFilesDir(), "photos");
+                                    if (!pdir.exists()) pdir.mkdirs();
+                                    String fn = ze.getName().substring(
+                                            "photos/".length());
+                                    if (!fn.isEmpty())
+                                        try (OutputStream out =
+                                                     new FileOutputStream(
+                                                             new File(pdir, fn))) {
+                                            copyStream(zin, out);
+                                        }
                                 }
                             }
                         }

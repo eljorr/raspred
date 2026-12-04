@@ -79,6 +79,11 @@ public class AfhnEditActivity extends AppCompatActivity {
         etDefect = findViewById(R.id.etDefect);
         tvDefectHints = findViewById(R.id.tvDefectHints);
         tvDefectHints.setOnClickListener(v -> showDefectHints());
+        etDefect.setOnClickListener(v -> {
+            if (etDefect.getText().toString().trim().isEmpty())
+                showDefectHints();
+        });
+
 
         final EditText etFixedDate = findViewById(R.id.etFixedDate);
         showDate(etFixedDate);

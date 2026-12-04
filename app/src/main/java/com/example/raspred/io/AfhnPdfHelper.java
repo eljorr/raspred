@@ -61,7 +61,20 @@ public class AfhnPdfHelper {
         // ТМЦ: значение над линией, подсказка под линией
         String tmc = safe(a.tmcCode)
                 + (empty(a.tmcName) ? "" : " " + safe(a.tmcName));
-        centered(cv, tmc, f125, 152.5f, CX);
+        List<String> tl = wrap(tmc, f125, X1 - X0 - 20);
+        Paint tf = f125;
+        if (tl.size() > 2) {              // длиннее двух строк — мельчаем
+            tf = f9;
+            tl = wrap(tmc, f9, X1 - X0 - 20);
+        }
+        if (tl.isEmpty()) tl = java.util.Arrays.asList("");
+        float tSp = tf == f125 ? 13.5f : 11f;   // межстрочный шаг
+        float tyTmc = 152.5f - (tl.size() - 1) * tSp;
+        for (String s2 : tl) {
+            centered(cv, s2, tf, tyTmc, CX);
+            tyTmc += tSp;
+        }
+
         rule(cv, ln, 157, X0, X1);
         centered(cv, "Код и наименование ТМЦ", f9, 166.5f, CX);
 
