@@ -26,6 +26,10 @@ import com.example.raspred.data.Store;
 import com.example.raspred.data.Supervisor;
 import com.example.raspred.data.Tmc;
 import com.example.raspred.data.Status;
+import com.example.raspred.data.Afhn;
+import com.example.raspred.io.AfhnPdfHelper;
+import com.example.raspred.io.ReportHelper;
+
 
 import android.content.Intent;
 import android.graphics.BitmapFactory;
@@ -211,10 +215,33 @@ public class RecordEditActivity extends AppCompatActivity {
                         .show();
                 return;
             }
-            save(true);
+            save(true, false);
         });
 
-        btnSave.setOnClickListener(v -> save(false));
+        findViewById(R.id.btnCreateAfhn).setOnClickListener(v -> {
+            android.content.SharedPreferences prefs =
+                    getSharedPreferences("app", MODE_PRIVATE);
+            if (prefs.getString("st_name", "").isEmpty()) {
+                new AlertDialog.Builder(this)
+                        .setMessage("Заполните ФИО СТ в настройках")
+                        .setPositiveButton("Настройки", (d, w) ->
+                                startActivity(new Intent(this, SettingsActivity.class)))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+                return;
+            }
+            if (!new File(getFilesDir(), "signature.png").exists()) {
+                new AlertDialog.Builder(this)
+                        .setMessage("Нарисуйте подпись СТ в настройках")
+                        .setPositiveButton("Настройки", (d, w) ->
+                                startActivity(new Intent(this, SettingsActivity.class)))
+                        .setNegativeButton("Отмена", null)
+                        .show();
+                return;
+            }
+            save(false, true);
+        });
+        btnSave.setOnClickListener(v -> save(false, false));
     }
     private static String txt(String s) {
         return s == null ? "" : s.trim();
@@ -619,7 +646,7 @@ public class RecordEditActivity extends AppCompatActivity {
             return null;
         }
     }
-    private void save(final boolean sendAfter) {
+    private void save(final boolean sendAfter, final boolean afhnAfter) {
         String sn = actStore.getText().toString().trim();
         String addr = etAddress.getText().toString().trim();
         String sv = actSv.getText().toString().trim();
@@ -711,6 +738,8 @@ public class RecordEditActivity extends AppCompatActivity {
                 renderPhotos();
                 if (sendAfter) {
                     sendTelegram(rid);
+                } else if (afhnAfter) {
+                    createAfhn(rid);
                 } else {
                     Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show();
                     finish();
@@ -773,6 +802,79 @@ public class RecordEditActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT).show();
                 }
             });
+        });
+    }
+
+    /** Сохранён распред — ищем дубль акта: магазин + день фиксации + ТМЦ */
+    private void createAfhn(final long rid) {
+        app.io.execute(() -> {
+            Record r = db.recordDao().byId(rid);
+            if (r == null) return;
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(r.fixedDate);
+            c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            c.set(java.util.Calendar.MINUTE, 0);
+            c.set(java.util.Calendar.SECOND, 0);
+            c.set(java.util.Calendar.MILLISECOND, 0);
+            long from = c.getTimeInMillis();
+            List<Afhn> found = db.afhnDao().byStoreTmcBetween(
+                    r.storeName, r.tmcCode, from, from + 86399999L);
+            runOnUiThread(() -> {
+                if (found.isEmpty()) {
+                    makeAfhn(r);
+                } else {
+                    final Afhn ex = found.get(0);
+                    new AlertDialog.Builder(this)
+                            .setTitle("Акт уже существует")
+                            .setMessage("Акт по магазину «" + r.storeName
+                                    + "» за эту дату с этим ТМЦ уже есть. "
+                                    + "Отправить его или создать новый?")
+                            .setPositiveButton("Отправить существующий",
+                                    (d, w) -> shareAfhn(ex))
+                            .setNegativeButton("Создать новый",
+                                    (d, w) -> makeAfhn(r))
+                            .setNeutralButton("Отмена", null)
+                            .show();
+                }
+            });
+        });
+    }
+
+    /** Создать акт из распреда и сразу открыть «поделиться» */
+    private void makeAfhn(final Record r) {
+        app.io.execute(() -> {
+            Afhn a = new Afhn();
+            a.date = System.currentTimeMillis();
+            a.storeName = r.storeName;
+            a.storeAddress = r.storeAddress;
+            a.tmcCode = r.tmcCode;
+            a.tmcName = r.tmcName;
+            a.defect = r.defect;
+            a.fixedDate = r.fixedDate;
+            a.status = "АКТ отправлен";
+            a.id = db.afhnDao().insert(a);
+            runOnUiThread(() -> shareAfhn(a));
+        });
+    }
+
+    /** Тот же процесс, что «Выгрузить в PDF» из АФН: PDF → системный выбор */
+    private void shareAfhn(final Afhn a) {
+        app.io.execute(() -> {
+            try {
+                String stName = getSharedPreferences("app", MODE_PRIVATE)
+                        .getString("st_name", "");
+                final File f = AfhnPdfHelper.build(this, a, stName);
+                String st = a.storeName == null ? "" : a.storeName.trim();
+                String tm = a.tmcName == null ? "" : a.tmcName.trim();
+                String firstStore = st.isEmpty() ? "" : st.split("\\s+")[0];
+                String firstTmc = tm.isEmpty() ? "" : tm.split("\\s+")[0];
+                final String caption = firstTmc.isEmpty()
+                        ? firstStore : firstStore + " " + firstTmc;
+                runOnUiThread(() -> ReportHelper.share(this, f, caption));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        "Ошибка PDF: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+            }
         });
     }
 

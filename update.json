@@ -1,6 +1,6 @@
 {
-"versionCode": 56,
-"versionName": "55.1",
-"apkUrl": "https://github.com/eljorr/raspred/releases/download/v55.1/app-release.apk",
-"notes": "прогресс загрузки обновления (полоса, проценты, отмена)"
+  "versionCode": 57,
+  "versionName": "56",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v56/app-release.apk",
+  "notes": "Кнопка «Создать АФН» в форме распреда"
 }

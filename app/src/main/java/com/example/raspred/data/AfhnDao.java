@@ -16,6 +16,10 @@ public interface AfhnDao {
     @Query("SELECT * FROM afhn WHERE id = :id")
     Afhn byId(long id);
 
+    @Query("SELECT * FROM afhn WHERE storeName = :store AND tmcCode = :tmc "
+            + "AND fixedDate BETWEEN :from AND :to ORDER BY id DESC")
+    List<Afhn> byStoreTmcBetween(String store, String tmc, long from, long to);
+
     @Insert
     long insert(Afhn a);
 
