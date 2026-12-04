@@ -144,23 +144,62 @@ public class SettingsActivity extends BaseNavActivity {
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    new AlertDialog.Builder(this)
-                            .setTitle("Доступно обновление " + info.versionName)
-                            .setMessage(info.notes.isEmpty()
-                                    ? "Установить обновление?" : info.notes)
-                            .setPositiveButton("Установить", (d, w) ->
-                                    app.io.execute(() -> {
-                                        try {
-                                            File apk = UpdateChecker.download(this, info);
-                                            runOnUiThread(() -> install(this, apk));
-                                        } catch (Exception e) {
-                                            runOnUiThread(() -> Toast.makeText(this,
-                                                    "Ошибка загрузки: " + e.getMessage(),
-                                                    Toast.LENGTH_SHORT).show());
+                    final java.util.concurrent.atomic.AtomicBoolean cancelled =
+                            new java.util.concurrent.atomic.AtomicBoolean(false);
+                    final int pad = (int) (20 * getResources().getDisplayMetrics().density);
+                    final LinearLayout box = new LinearLayout(this);
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.setPadding(pad, pad, pad, pad);
+                    final android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                            this, null, android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(100);
+                    final TextView tvP = new TextView(this);
+                    tvP.setText("Подготовка…");
+                    tvP.setPadding(0, pad / 2, 0, 0);
+                    box.addView(bar);
+                    box.addView(tvP);
+                    final android.app.AlertDialog pd =
+                            new android.app.AlertDialog.Builder(this)
+                                    .setTitle("Загрузка обновления")
+                                    .setView(box)
+                                    .setCancelable(false)
+                                    .setNegativeButton("Отмена",
+                                            (dd, ww) -> cancelled.set(true))
+                                    .create();
+                    pd.show();
+                    app.io.execute(() -> {
+                        try {
+                            final File apk = UpdateChecker.download(this, info,
+                                    (read, total) -> runOnUiThread(() -> {
+                                        if (total > 0) {
+                                            int pct = (int) (read * 100 / total);
+                                            bar.setIndeterminate(false);
+                                            bar.setProgress(pct);
+                                            tvP.setText(String.format(java.util.Locale.US,
+                                                    "%.1f из %.1f МБ (%d%%)",
+                                                    read / 1048576.0,
+                                                    total / 1048576.0, pct));
+                                        } else {
+                                            bar.setIndeterminate(true);
+                                            tvP.setText(String.format(java.util.Locale.US,
+                                                    "%.1f МБ", read / 1048576.0));
                                         }
-                                    }))
-                            .setNegativeButton("Позже", null)
-                            .show();
+                                    }), cancelled);
+                            if (cancelled.get()) return;
+                            runOnUiThread(() -> {
+                                pd.dismiss();
+                                install(this, apk);
+                            });
+                        } catch (Exception e) {
+                            runOnUiThread(() -> {
+                                pd.dismiss();
+                                if (!cancelled.get())
+                                    Toast.makeText(this,
+                                            "Ошибка загрузки: " + e.getMessage(),
+                                            Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
                 });
             }));
         });

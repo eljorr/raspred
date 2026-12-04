@@ -1,6 +1,6 @@
 {
-  "versionCode": 55,
-  "versionName": "55",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v55/app-release.apk",
-  "notes": "Эргономика АФН: спойлер завершённых актов, статус в карточке акта, редактор статусов актов"
+  "versionCode": 56,
+  "versionName": "55.1",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v55.1/app-release.apk",
+  "notes": "Прогресс загрузки обновления"
 }

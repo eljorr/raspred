@@ -28,6 +28,11 @@ public class UpdateChecker {
         void onResult(Info info, String error);
     }
 
+    /** Колбэк прогресса: read/total — байты; total = -1, если размер неизвестен */
+    public interface Progress {
+        void onProgress(long read, long total);
+    }
+
     /** Загрузить описание последней версии; вызывать в фоне */
     public static void fetch(Callback cb) {
         try {
@@ -55,20 +60,41 @@ public class UpdateChecker {
         }
     }
 
-    /** Скачать APK в приватную папку; вызывать в фоне */
+    /** Старая сигнатура — без прогресса (совместимость) */
     public static File download(Context c, Info info) throws Exception {
+        return download(c, info, null, null);
+    }
+
+    /** Скачать APK в приватную папку; вызывать в фоне.
+     *  p — колбэк прогресса (может быть null),
+     *  cancel — флаг отмены из UI-потока (может быть null) */
+    public static File download(Context c, Info info, Progress p,
+                                java.util.concurrent.atomic.AtomicBoolean cancel)
+            throws Exception {
         HttpURLConnection con = (HttpURLConnection)
                 new URL(info.apkUrl).openConnection();
         con.setConnectTimeout(8000);
         con.setReadTimeout(30000);
         con.setInstanceFollowRedirects(true);
+        long total = con.getContentLengthLong();
         File out = new File(c.getFilesDir(), "update.apk");
         try (InputStream in = con.getInputStream();
              OutputStream os = new FileOutputStream(out)) {
             byte[] buf = new byte[8192];
+            long read = 0;
             int n;
-            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) {
+                if (cancel != null && cancel.get())
+                    throw new java.io.IOException("Загрузка отменена");
+                os.write(buf, 0, n);
+                read += n;
+                if (p != null) p.onProgress(read, total);
+            }
+        } catch (Exception e) {
+            out.delete();   // не оставляем недокачанный файл
+            throw e;
         }
         return out;
     }
+
 }
