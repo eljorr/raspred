@@ -71,6 +71,20 @@
             android:text="Дефекты, введённые ранее ▾"
             android:textColor="#1E88E5"
             android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Статус"
+                android:textSize="14sp"
+                android:textColor="#757575" />
+
+            <Spinner
+                android:id="@+id/spStatus"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp" />
         </LinearLayout>
     </ScrollView>
     <!-- кнопки — вне скролла, всегда видны внизу -->

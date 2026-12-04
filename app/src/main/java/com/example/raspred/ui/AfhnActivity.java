@@ -2,6 +2,7 @@ package com.example.raspred.ui;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -33,7 +34,10 @@ public class AfhnActivity extends BaseNavActivity {
     private AppDatabase db;
     private RecyclerView list;
     private AfhnAdapter adapter;
-    private final List<Afhn> items = new ArrayList<>();
+    private List<Afhn> active = new ArrayList<>();
+    private List<Afhn> completed = new ArrayList<>();
+    private boolean expanded = false;
+    private final List<Object> rows = new ArrayList<>();
     private final List<AfhnStatus> statuses = new ArrayList<>();
     private final java.text.DateFormat df = new SimpleDateFormat("dd.MM.yyyy",
             Locale.getDefault());
@@ -70,17 +74,44 @@ public class AfhnActivity extends BaseNavActivity {
         app.io.execute(() -> {
             List<Afhn> rs = db.afhnDao().all();
             List<AfhnStatus> st = db.afhnStatusDao().all();
+
+            java.util.Comparator<Afhn> cmp = (x, y) -> {
+                boolean xc = "Завершен".equals(x.status);
+                boolean yc = "Завершен".equals(y.status);
+                if (xc != yc) return xc ? 1 : -1;                  // активные выше
+                if (xc) return Long.compare(x.fixedDate, y.fixedDate); // завершённые: от ранних
+                return Long.compare(y.fixedDate, x.fixedDate);     // активные: свежие выше
+            };
+            java.util.Collections.sort(rs, cmp);
+
+            List<Afhn> act = new ArrayList<>();
+            List<Afhn> done = new ArrayList<>();
+            for (Afhn a : rs)
+                if ("Завершен".equals(a.status)) done.add(a);
+                else act.add(a);
+
             runOnUiThread(() -> {
-                items.clear();
-                items.addAll(rs);
                 statuses.clear();
                 statuses.addAll(st);
-                adapter.notifyDataSetChanged();
+                active = act;
+                completed = done;
+                rebuild();
                 findViewById(R.id.afEmpty)
-                        .setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-                list.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
+                        .setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+                list.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
             });
         });
+    }
+
+    /** собирает плоский список: активные + строка-спойлер + (при раскрытии) завершённые */
+    private void rebuild() {
+        rows.clear();
+        rows.addAll(active);
+        if (!completed.isEmpty())
+            rows.add(expanded ? "Скрыть завершённые"
+                    : "Завершённые (" + completed.size() + ")");
+        if (expanded) rows.addAll(completed);
+        adapter.notifyDataSetChanged();
     }
 
     private int colorOf(String name) {
@@ -89,17 +120,43 @@ public class AfhnActivity extends BaseNavActivity {
         return Color.parseColor("#9E9E9E");
     }
 
-    private class AfhnAdapter extends RecyclerView.Adapter<VH> {
+    private class AfhnAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private static final int TYPE_ACT = 0, TYPE_TOGGLE = 1;
+
+        @Override
+        public int getItemViewType(int pos) {
+            return rows.get(pos) instanceof Afhn ? TYPE_ACT : TYPE_TOGGLE;
+        }
+
         @NonNull
         @Override
-        public VH onCreateViewHolder(@NonNull ViewGroup p, int t) {
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup p, int t) {
+            if (t == TYPE_TOGGLE) {
+                TextView tv = new TextView(AfhnActivity.this);
+                int pad = (int) (16 * p.getResources().getDisplayMetrics().density);
+                tv.setPadding(pad, pad / 2, pad, pad / 2);
+                tv.setTextSize(14);
+                tv.setTypeface(null, Typeface.BOLD);
+                tv.setTextColor(Color.parseColor("#1E88E5"));
+                return new ToggleVH(tv);
+            }
             return new VH(LayoutInflater.from(AfhnActivity.this)
                     .inflate(R.layout.item_afhn, p, false));
         }
 
         @Override
-        public void onBindViewHolder(@NonNull VH h, int pos) {
-            final Afhn a = items.get(pos);
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
+            Object o = rows.get(pos);
+            if (!(o instanceof Afhn)) {
+                ((TextView) h.itemView).setText((String) o);
+                h.itemView.setOnClickListener(v -> {
+                    expanded = !expanded;
+                    rebuild();
+                });
+                return;
+            }
+            final Afhn a = (Afhn) o;
+            final VH vh = (VH) h;
             final float dens = getResources().getDisplayMetrics().density;
             final int color = colorOf(a.status);
 
@@ -108,12 +165,12 @@ public class AfhnActivity extends BaseNavActivity {
             if (a.storeAddress != null && !a.storeAddress.trim().isEmpty())
                 ttl.append(" · ").append(a.storeAddress);
             final String title = ttl.toString();
-            h.tvTitle.setText(title);
+            vh.tvTitle.setText(title);
 
             String tmc = a.tmcCode == null ? "" : a.tmcCode;
             if (a.tmcName != null && !a.tmcName.isEmpty())
                 tmc += " " + a.tmcName;
-            h.tvTmc.setText(tmc);
+            vh.tvTmc.setText(tmc);
 
             StringBuilder sb = new StringBuilder();
             if (a.fixedDate != 0)
@@ -122,20 +179,20 @@ public class AfhnActivity extends BaseNavActivity {
                 if (sb.length() > 0) sb.append("\n");
                 sb.append(a.defect);
             }
-            h.tvSub.setText(sb.toString());
+            vh.tvSub.setText(sb.toString());
 
             GradientDrawable bar = new GradientDrawable();
             bar.setColor(color);
-            h.afStatusBar.setBackground(bar);
+            vh.afStatusBar.setBackground(bar);
 
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(color);
             bg.setCornerRadius(6 * dens);
-            h.tvStatus.setBackground(bg);
-            h.tvStatus.setText(a.status == null || a.status.isEmpty()
+            vh.tvStatus.setBackground(bg);
+            vh.tvStatus.setText(a.status == null || a.status.isEmpty()
                     ? "—" : a.status);
 
-            h.tvStatus.setOnClickListener(v -> {
+            vh.tvStatus.setOnClickListener(v -> {
                 if ("Завершен".equals(a.status)) {
                     Toast.makeText(AfhnActivity.this,
                             "Завершённый акт изменить нельзя",
@@ -154,12 +211,12 @@ public class AfhnActivity extends BaseNavActivity {
                         .show();
             });
 
-            h.itemView.setOnClickListener(v -> {
+            vh.itemView.setOnClickListener(v -> {
                 Intent i = new Intent(AfhnActivity.this, AfhnEditActivity.class);
                 i.putExtra("id", a.id);
                 startActivity(i);
             });
-            h.itemView.setOnLongClickListener(x -> {
+            vh.itemView.setOnLongClickListener(x -> {
                 new AlertDialog.Builder(AfhnActivity.this)
                         .setTitle(title)
                         .setItems(new CharSequence[]{"Редактировать", "Удалить"},
@@ -189,7 +246,7 @@ public class AfhnActivity extends BaseNavActivity {
 
         @Override
         public int getItemCount() {
-            return items.size();
+            return rows.size();
         }
     }
 
@@ -204,5 +261,9 @@ public class AfhnActivity extends BaseNavActivity {
             tvSub = v.findViewById(R.id.tvSub);
             tvStatus = v.findViewById(R.id.tvStatus);
         }
+    }
+
+    private static class ToggleVH extends RecyclerView.ViewHolder {
+        ToggleVH(View v) { super(v); }
     }
 }

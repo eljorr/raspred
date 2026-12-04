@@ -10,6 +10,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
 import android.widget.TextView;
+import android.widget.Spinner;
+import com.example.raspred.data.AfhnStatus;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -45,6 +47,9 @@ public class AfhnEditActivity extends AppCompatActivity {
 
     private List<Store> stores = new ArrayList<>();
     private List<Tmc> tmcs = new ArrayList<>();
+    private Spinner spStatus;
+    private final List<AfhnStatus> afhnStatuses = new ArrayList<>();
+
     private Afhn cur;
     private boolean quiet = false;
     private long fixedDate;
@@ -70,6 +75,7 @@ public class AfhnEditActivity extends AppCompatActivity {
         btnView = findViewById(R.id.btnView);
         btnCancel = findViewById(R.id.btnCancel);
         btnCancel.setOnClickListener(v -> cancel());
+        spStatus = findViewById(R.id.spStatus);
         etDefect = findViewById(R.id.etDefect);
         tvDefectHints = findViewById(R.id.tvDefectHints);
         tvDefectHints.setOnClickListener(v -> showDefectHints());
@@ -106,6 +112,7 @@ public class AfhnEditActivity extends AppCompatActivity {
         loadStores();
         loadTmcs();
         loadDefects();
+        loadStatuses();
 
         actStore.setOnItemClickListener((p, v, pos, id2) -> {
             String nm = String.valueOf(p.getItemAtPosition(pos));
@@ -162,8 +169,10 @@ public class AfhnEditActivity extends AppCompatActivity {
             actName.setText(cur.tmcName == null ? "" : cur.tmcName);
             etDefect.setText(cur.defect == null ? "" : cur.defect);
             fixedDate = cur.fixedDate;
+            selectStatus(cur.status);
         });
         showDate(etFixedDate);
+        selectStatus(cur.status);
     }
 
     private void setQuiet(Runnable r) {
@@ -218,6 +227,32 @@ public class AfhnEditActivity extends AppCompatActivity {
             List<String> ds = db.recordDao().allDefects();
             runOnUiThread(() -> defects = ds);
         });
+    }
+    private void loadStatuses() {
+        app.io.execute(() -> {
+            List<AfhnStatus> st = db.afhnStatusDao().all();
+            runOnUiThread(() -> {
+                afhnStatuses.clear();
+                afhnStatuses.addAll(st);
+                List<String> names = new ArrayList<>();
+                for (AfhnStatus s : afhnStatuses) names.add(s.name);
+                ArrayAdapter<String> ad = new ArrayAdapter<>(this,
+                        android.R.layout.simple_spinner_item, names);
+                ad.setDropDownViewResource(
+                        android.R.layout.simple_spinner_dropdown_item);
+                spStatus.setAdapter(ad);
+                selectStatus(cur == null ? null : cur.status);
+            });
+        });
+    }
+
+    private void selectStatus(String name) {
+        if (name == null) return;
+        for (int i = 0; i < afhnStatuses.size(); i++)
+            if (name.equals(afhnStatuses.get(i).name)) {
+                spStatus.setSelection(i);
+                return;
+            }
     }
 
     private void showDefectHints() {
@@ -277,9 +312,12 @@ public class AfhnEditActivity extends AppCompatActivity {
         r.defect = etDefect.getText().toString().trim();
         if (fixedDate == 0) fixedDate = System.currentTimeMillis();
         r.fixedDate = fixedDate;
+        if (spStatus.getSelectedItem() != null)
+            r.status = spStatus.getSelectedItem().toString();
         if (cur == null) {
             r.date = System.currentTimeMillis();
-            r.status = "АКТ отправлен";
+            if (r.status == null || r.status.trim().isEmpty())
+                r.status = "АКТ отправлен";
         }
 
         app.io.execute(() -> {
@@ -321,7 +359,10 @@ public class AfhnEditActivity extends AppCompatActivity {
     private static String txt(String s) {
         return s == null ? "" : s.trim();
     }
-
+    private String spinnerStatus() {
+        return spStatus.getSelectedItem() == null
+                ? null : spStatus.getSelectedItem().toString();
+    }
     /** true, если форма изменена относительно сохранённого состояния */
     private boolean isDirty() {
         if (cur == null) {
@@ -330,15 +371,18 @@ public class AfhnEditActivity extends AppCompatActivity {
                     || !txt(actCode.getText().toString()).isEmpty()
                     || !txt(actName.getText().toString()).isEmpty()
                     || !txt(etDefect.getText().toString()).isEmpty()
-                    || fixedDate != 0;
+                    || fixedDate != 0
+                    || !"АКТ отправлен".equals(spinnerStatus());
         }
         return !txt(actStore.getText().toString()).equals(txt(cur.storeName))
                 || !txt(etAddress.getText().toString()).equals(txt(cur.storeAddress))
                 || !txt(actCode.getText().toString()).equals(txt(cur.tmcCode))
                 || !txt(actName.getText().toString()).equals(txt(cur.tmcName))
                 || !txt(etDefect.getText().toString()).equals(txt(cur.defect))
-                || fixedDate != cur.fixedDate;
+                || fixedDate != cur.fixedDate
+                || !txt(spinnerStatus()).equals(txt(cur.status));
     }
+
 
     private void cancel() {
         if (isDirty()) {

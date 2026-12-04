@@ -42,6 +42,10 @@ public class NavHelper {
             a.startActivity(new Intent(a, StatusActivity.class));
             return true;
         }
+        if (id == R.id.miAfhnStatuses) {
+            a.startActivity(new Intent(a, AfhnStatusActivity.class));
+            return true;
+        }
         if (id == R.id.miSettings) {
             a.startActivity(new Intent(a, SettingsActivity.class));
             return true;

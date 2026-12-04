@@ -13,6 +13,9 @@
         android:id="@+id/miStatuses"
         android:title="Статусы" />
     <item
+        android:id="@+id/miAfhnStatuses"
+        android:title="Статусы актов" />
+    <item
         android:id="@+id/miSettings"
         android:title="Настройки" />
     <item

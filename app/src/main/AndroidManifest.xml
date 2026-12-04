@@ -14,6 +14,8 @@
         <activity
             android:name=".ui.MainActivity"
             android:exported="false" />
+        <activity android:name=".ui.AfhnStatusActivity" />
+
 
         <provider
             android:name="androidx.core.content.FileProvider"
