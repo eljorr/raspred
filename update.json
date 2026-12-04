@@ -1,6 +1,6 @@
 {
-"versionCode": 57,
-"versionName": "55.2-тест",
+"versionCode": 56,
+"versionName": "55.1",
 "apkUrl": "https://github.com/eljorr/raspred/releases/download/v55.1/app-release.apk",
-"notes": "Тестовый цикл обновления"
+"notes": "прогресс загрузки обновления (полоса, проценты, отмена)"
 }
