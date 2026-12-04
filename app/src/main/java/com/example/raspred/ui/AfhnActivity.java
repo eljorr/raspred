@@ -21,6 +21,7 @@ import com.example.raspred.R;
 import com.example.raspred.data.Afhn;
 import com.example.raspred.data.AfhnStatus;
 import com.example.raspred.data.AppDatabase;
+import com.example.raspred.io.Updater;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -62,6 +63,7 @@ public class AfhnActivity extends BaseNavActivity {
         findViewById(R.id.afEmpty).setOnClickListener(v ->
                 Toast.makeText(this, "Нажмите «+», чтобы создать акт",
                         Toast.LENGTH_SHORT).show());
+        Updater.autoCheck(this, app);
     }
 
     @Override

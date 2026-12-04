@@ -24,6 +24,7 @@ import com.example.raspred.data.AppDatabase;
 import com.example.raspred.io.ImportHelper;
 import com.example.raspred.BuildConfig;
 import com.example.raspred.io.UpdateChecker;
+import com.example.raspred.io.Updater;
 import android.widget.TextView;
 
 import java.io.File;
@@ -144,104 +145,13 @@ public class SettingsActivity extends BaseNavActivity {
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    new AlertDialog.Builder(this)
-                            .setTitle("Доступно обновление " + info.versionName)
-                            .setMessage(info.notes.isEmpty()
-                                    ? "Установить обновление?" : info.notes)
-                            .setPositiveButton("Установить", (d, w) -> startDownload(info))
-                            .setNegativeButton("Позже", null)
-                            .show();
+                    Updater.offer(this, app, info);
                 });
             }));
         });
 
         TextView tvVersion = findViewById(R.id.tvVersion);
         tvVersion.setText("Версия " + BuildConfig.VERSION_NAME);
-    }
-
-    private void install(Context c, File apk) {
-        if (android.os.Build.VERSION.SDK_INT >= 26
-                && !getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(this,
-                    "Разрешите установку для этого приложения и повторите",
-                    Toast.LENGTH_LONG).show();
-            Intent s = new Intent(android.provider.Settings
-                    .ACTION_MANAGE_UNKNOWN_APP_SOURCES);
-            s.setData(android.net.Uri.parse("package:" + getPackageName()));
-            try { startActivity(s); } catch (Exception ignored) { }
-            return;
-        }
-        try {
-            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c,
-                    c.getPackageName() + ".fileprovider", apk);
-            Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-            i.setDataAndType(uri, "application/vnd.android.package-archive");
-            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(i);
-        } catch (Exception e) {
-            Toast.makeText(this, "Ошибка запуска установки: " + e.getMessage(),
-                    Toast.LENGTH_LONG).show();
-        }
-    }
-
-    /** Окно прогресса + скачивание; вызывается после подтверждения «Установить» */
-    private void startDownload(UpdateChecker.Info info) {
-        final java.util.concurrent.atomic.AtomicBoolean cancelled =
-                new java.util.concurrent.atomic.AtomicBoolean(false);
-        final int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        final LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad);
-        final android.widget.ProgressBar bar = new android.widget.ProgressBar(
-                this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        final TextView tvP = new TextView(this);
-        tvP.setText("Подготовка…");
-        tvP.setPadding(0, pad / 2, 0, 0);
-        box.addView(bar);
-        box.addView(tvP);
-        final android.app.AlertDialog pd =
-                new android.app.AlertDialog.Builder(this)
-                        .setTitle("Загрузка обновления")
-                        .setView(box)
-                        .setCancelable(false)
-                        .setNegativeButton("Отмена",
-                                (dd, ww) -> cancelled.set(true))
-                        .create();
-        pd.show();
-        app.io.execute(() -> {
-            try {
-                final File apk = UpdateChecker.download(this, info,
-                        (read, total) -> runOnUiThread(() -> {
-                            if (total > 0) {
-                                int pct = (int) (read * 100 / total);
-                                bar.setIndeterminate(false);
-                                bar.setProgress(pct);
-                                tvP.setText(String.format(java.util.Locale.US,
-                                        "%.1f из %.1f МБ (%d%%)",
-                                        read / 1048576.0,
-                                        total / 1048576.0, pct));
-                            } else {
-                                bar.setIndeterminate(true);
-                                tvP.setText(String.format(java.util.Locale.US,
-                                        "%.1f МБ", read / 1048576.0));
-                            }
-                        }), cancelled);
-                if (cancelled.get()) return;
-                runOnUiThread(() -> {
-                    pd.dismiss();
-                    install(this, apk);
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    pd.dismiss();
-                    if (!cancelled.get())
-                        Toast.makeText(this,
-                                "Ошибка загрузки: " + e.getMessage(),
-                                Toast.LENGTH_LONG).show();
-                });
-            }
-        });
     }
 
     private void requestRestore() {

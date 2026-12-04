@@ -1,6 +1,6 @@
 {
-  "versionCode": 58,
-  "versionName": "56.1",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v56.1/app-release.apk",
-  "notes": "Фото в копии базы, перенос ТМЦ в PDF в акте"
+  "versionCode": 59,
+  "versionName": "56.2",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v56.2/app-release.apk",
+  "notes": "Автопроверка обновлений при запуске"
 }
