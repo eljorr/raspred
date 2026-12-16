@@ -46,6 +46,10 @@ public class NavHelper {
             a.startActivity(new Intent(a, AfhnStatusActivity.class));
             return true;
         }
+        if (id == R.id.actionDefects) {
+            a.startActivity(new Intent(a, DefectsActivity.class));
+            return true;
+        }
         if (id == R.id.miSettings) {
             a.startActivity(new Intent(a, SettingsActivity.class));
             return true;

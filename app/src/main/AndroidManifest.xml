@@ -16,6 +16,7 @@
             android:exported="false" />
         <activity android:name=".ui.AfhnStatusActivity" />
 
+        <activity android:name=".ui.DefectsActivity" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

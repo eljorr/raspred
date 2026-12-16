@@ -24,6 +24,7 @@ import com.example.raspred.data.Store;
 import com.example.raspred.data.Tmc;
 import com.example.raspred.io.AfhnPdfHelper;
 import com.example.raspred.io.ReportHelper;
+import com.example.raspred.data.Defect;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -229,10 +230,13 @@ public class AfhnEditActivity extends AppCompatActivity {
 
     private void loadDefects() {
         app.io.execute(() -> {
-            List<String> ds = db.recordDao().allDefects();
-            runOnUiThread(() -> defects = ds);
+            List<Defect> ds = db.defectDao().all();
+            List<String> names = new ArrayList<>();
+            for (Defect d : ds) names.add(d.name);
+            runOnUiThread(() -> defects = names);
         });
     }
+
     private void loadStatuses() {
         app.io.execute(() -> {
             List<AfhnStatus> st = db.afhnStatusDao().all();
@@ -332,6 +336,9 @@ public class AfhnEditActivity extends AppCompatActivity {
             } else {
                 db.afhnDao().update(r);
             }
+            String def = r.defect == null ? "" : r.defect.trim();
+            if (!def.isEmpty() && db.defectDao().findByName(def) == null)
+                db.defectDao().insert(new Defect(def));
             if (pdfAfter) {
                 try {
                     String stName = getSharedPreferences("app", MODE_PRIVATE)
