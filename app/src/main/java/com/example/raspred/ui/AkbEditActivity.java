@@ -76,6 +76,10 @@ public class AkbEditActivity extends AppCompatActivity {
         btnView = findViewById(R.id.btnView);
         btnCancel = findViewById(R.id.btnCancel);
         btnCancel.setOnClickListener(v -> cancel());
+        btnSave.setOnClickListener(v -> save(false, false));
+        btnPdf.setOnClickListener(v -> save(true, false));
+        btnView.setOnClickListener(v -> save(true, true));
+
 
         // ТМЦ — фиксированный выбор из двух пар
         ArrayAdapter<String> adTmc = new ArrayAdapter<>(this,
