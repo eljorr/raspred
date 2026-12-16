@@ -6,4 +6,7 @@
     <item
         android:id="@+id/miAfhn"
         android:title="АФН" />
+    <item
+        android:id="@+id/miAkb"
+        android:title="Акты АКБ" />
 </menu>

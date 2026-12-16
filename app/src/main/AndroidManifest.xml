@@ -15,6 +15,9 @@
             android:name=".ui.MainActivity"
             android:exported="false" />
         <activity android:name=".ui.AfhnStatusActivity" />
+        <activity android:name=".ui.AkbActivity" />
+        <activity android:name=".ui.AkbEditActivity" />
+        <activity android:name=".ui.AkbStatusActivity" />
 
         <activity android:name=".ui.DefectsActivity" />
 

@@ -26,6 +26,14 @@ public class NavHelper {
             a.startActivity(i);
             return true;
         }
+        if (id == R.id.miAkb) {
+            if (a instanceof AkbActivity) return true;
+            Intent i = new Intent(a, AkbActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            a.startActivity(i);
+            return true;
+        }
         if (id == R.id.miStores) {
             a.startActivity(new Intent(a, StoresActivity.class));
             return true;
@@ -44,6 +52,10 @@ public class NavHelper {
         }
         if (id == R.id.miAfhnStatuses) {
             a.startActivity(new Intent(a, AfhnStatusActivity.class));
+            return true;
+        }
+        if (id == R.id.miAkbStatuses) {
+            a.startActivity(new Intent(a, AkbStatusActivity.class));
             return true;
         }
         if (id == R.id.actionDefects) {
