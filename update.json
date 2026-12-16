@@ -1,6 +1,6 @@
 {
-  "versionCode": 59,
-  "versionName": "56.2",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v56.2/app-release.apk",
-  "notes": "Автопроверка обновлений при запуске"
+  "versionCode": 60,
+  "versionName": "57",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v57/app-release.apk",
+  "notes": "Справочник дефектов"
 }
