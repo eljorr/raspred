@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.annotation.NonNull;
 
 
-@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class, Photo.class, Afhn.class, AfhnStatus.class, Defect.class, Akb.class, AkbStatus.class, Note.class}, version = 10)
+@Database(entities = {Record.class, Store.class, Supervisor.class, Tmc.class, Status.class, Photo.class, Afhn.class, AfhnStatus.class, Defect.class, Akb.class, AkbStatus.class, Note.class, AkbReplacement.class}, version = 11)
 
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -129,6 +129,15 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    static final Migration MIGRATION_10_11 = new Migration(10, 11) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS akb_replacements (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "storeName TEXT, placement TEXT, replaceDate INTEGER NOT NULL)");
+        }
+    };
+
     static void seedAfhnStatuses(SupportSQLiteDatabase database) {
         database.execSQL("INSERT INTO afhn_statuses (name, color, pos) VALUES " +
                 "('АКТ отправлен', " + android.graphics.Color.parseColor("#2196F3") + ", 1), " +
@@ -185,6 +194,7 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract AkbDao akbDao();
     public abstract AkbStatusDao akbStatusDao();
     public abstract NoteDao noteDao();
+    public abstract AkbReplacementDao akbReplacementDao();
 
 
     public static synchronized AppDatabase get(Context c) {
@@ -192,7 +202,7 @@ public abstract class AppDatabase extends RoomDatabase {
             inst = Room.databaseBuilder(c.getApplicationContext(),
                             AppDatabase.class, "raspred.db")
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                            MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                            MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .addCallback(new RoomDatabase.Callback() {
                         @Override
                         public void onCreate(@NonNull SupportSQLiteDatabase db) {

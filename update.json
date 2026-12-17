@@ -1,6 +1,6 @@
 {
-  "versionCode": 63,
-  "versionName": "59",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v59/app-release.apk",
-  "notes": "Заметки"
+  "versionCode": 64,
+  "versionName": "60",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v60/app-release.apk",
+  "notes": "Отправка перемещения АКБ, база замен"
 }

@@ -109,6 +109,51 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="4dp" />
+
+            <TextView
+                android:id="@+id/tvSpoiler"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Отправка АКБ ▾"
+                android:textColor="#1E88E5"
+                android:textSize="16sp" />
+
+            <LinearLayout
+                android:id="@+id/llSpoiler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/btnAddPhoto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Добавить фото" />
+
+                <LinearLayout
+                    android:id="@+id/llPhotos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+
+                <EditText
+                    android:id="@+id/etMoveNum"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:hint="Номер и дата перемещения"
+                    android:inputType="text" />
+
+                <Button
+                    android:id="@+id/btnSendMove"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Отправить перемещение" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
     <!-- кнопки — вне скролла, всегда видны внизу -->

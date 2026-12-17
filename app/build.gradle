@@ -10,8 +10,8 @@ android {
         applicationId "com.example.raspred"
         minSdk 26
         targetSdk 34
-        versionCode 63
-        versionName "59"
+        versionCode 64
+        versionName "60"
     }
 
     buildTypes {

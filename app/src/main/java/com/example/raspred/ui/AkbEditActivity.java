@@ -1,22 +1,28 @@
 package com.example.raspred.ui;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
 
 import com.example.raspred.App;
 import com.example.raspred.R;
 import com.example.raspred.data.Afhn;
 import com.example.raspred.data.Akb;
+import com.example.raspred.data.AkbReplacement;
 import com.example.raspred.data.AkbStatus;
 import com.example.raspred.data.AppDatabase;
 import com.example.raspred.data.Store;
@@ -24,6 +30,9 @@ import com.example.raspred.io.AfhnPdfHelper;
 import com.example.raspred.io.ReportHelper;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -39,12 +48,22 @@ public class AkbEditActivity extends AppCompatActivity {
     private Spinner spTmc, spPlacement, spQuantity, spStatus;
     private Button btnSave, btnPdf, btnView, btnCancel;
 
+    private TextView tvSpoiler;
+    private LinearLayout llSpoiler, llPhotos;
+    private EditText etMoveNum;
+
     private List<Store> stores = new ArrayList<>();
     private final List<AkbStatus> akbStatuses = new ArrayList<>();
 
     private Akb cur;
     private boolean quiet = false;
     private long date, prevDate;
+
+    private static final int REQ_CAMERA = 401;
+    private static final int REQ_GALLERY = 402;
+    private File pendingCameraFile;
+    private final List<String> movePhotos = new ArrayList<>();
+    private boolean moveDone = false;   // фото перемещения уже отправлены
 
     private static final String[] TMC_ITEMS = {
             "15165 Батарея для ИБП 12/7",
@@ -76,10 +95,18 @@ public class AkbEditActivity extends AppCompatActivity {
         btnView = findViewById(R.id.btnView);
         btnCancel = findViewById(R.id.btnCancel);
         btnCancel.setOnClickListener(v -> cancel());
-        btnSave.setOnClickListener(v -> save(false, false));
-        btnPdf.setOnClickListener(v -> save(true, false));
-        btnView.setOnClickListener(v -> save(true, true));
 
+        tvSpoiler = findViewById(R.id.tvSpoiler);
+        llSpoiler = findViewById(R.id.llSpoiler);
+        llPhotos = findViewById(R.id.llPhotos);
+        etMoveNum = findViewById(R.id.etMoveNum);
+        tvSpoiler.setOnClickListener(v -> {
+            boolean show = llSpoiler.getVisibility() != View.VISIBLE;
+            llSpoiler.setVisibility(show ? View.VISIBLE : View.GONE);
+            tvSpoiler.setText(show ? "Отправка АКБ ▴" : "Отправка АКБ ▾");
+        });
+        findViewById(R.id.btnAddPhoto).setOnClickListener(v -> addPhotoDialog());
+        findViewById(R.id.btnSendMove).setOnClickListener(v -> sendMove());
 
         // ТМЦ — фиксированный выбор из двух пар
         ArrayAdapter<String> adTmc = new ArrayAdapter<>(this,
@@ -117,7 +144,20 @@ public class AkbEditActivity extends AppCompatActivity {
                             ? "" : st.address));
                     break;
                 }
+            tryAutoPrev();
         });
+
+        spPlacement.setOnItemSelectedListener(
+                new android.widget.AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(android.widget.AdapterView<?> p,
+                                               View v, int pos, long id) {
+                        tryAutoPrev();
+                    }
+
+                    @Override
+                    public void onNothingSelected(android.widget.AdapterView<?> p) { }
+                });
 
         long recId = getIntent().getLongExtra("id", -1);
         if (recId > 0) {
@@ -232,6 +272,27 @@ public class AkbEditActivity extends AppCompatActivity {
         return s == null ? "" : s.trim();
     }
 
+    /** Автоподтягивание предыдущей даты замены: только для нового акта,
+     *  только когда заполнены магазин и размещение, только если поле пусто */
+    private void tryAutoPrev() {
+        if (cur != null) return;
+        if (prevDate != 0) return;
+        String store = txt(actStore.getText().toString());
+        if (store.isEmpty()) return;
+        if (spPlacement.getSelectedItem() == null) return;
+        final String st = store;
+        final String placement = spPlacement.getSelectedItem().toString();
+        app.io.execute(() -> {
+            Long last = db.akbReplacementDao().latest(st, placement);
+            if (last == null) return;
+            runOnUiThread(() -> {
+                if (prevDate != 0) return;   // за время запроса ввели вручную
+                prevDate = last;
+                etPrevDate.setText(df.format(new Date(last)));
+            });
+        });
+    }
+
     /** Текст «Описания неисправности» для PDF; строка о предыдущей
      *  замене присутствует всегда, даже без даты */
     static String defectText(Akb a) {
@@ -340,11 +401,8 @@ public class AkbEditActivity extends AppCompatActivity {
                         runOnUiThread(() -> ReportHelper.view(self, f));
                     } else {
                         String st = txt(r.storeName);
-                        String tm = txt(r.tmcName);
                         String firstStore = st.isEmpty() ? "" : st.split("\\s+")[0];
-                        String firstTmc = tm.isEmpty() ? "" : tm.split("\\s+")[0];
-                        final String caption = firstTmc.isEmpty()
-                                ? firstStore : firstStore + " " + firstTmc;
+                        final String caption = firstStore + " АКБ " + txt(r.placement);
                         runOnUiThread(() ->
                                 ReportHelper.share(self, f, caption));
                     }
@@ -361,12 +419,269 @@ public class AkbEditActivity extends AppCompatActivity {
         });
     }
 
+    /* ===== Отправка перемещения ===== */
+
+    private void addPhotoDialog() {
+        new AlertDialog.Builder(this)
+                .setItems(new CharSequence[]{"Сделать снимок", "Выбрать из галереи"},
+                        (d, which) -> {
+                            if (which == 0) takePhoto();
+                            else pickPhoto();
+                        })
+                .show();
+    }
+
+    private File movesDir() {
+        File dir = new File(getCacheDir(), "moves");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    private void takePhoto() {
+        String name = "MOV_" + new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",
+                Locale.getDefault()).format(new Date()) + ".jpg";
+        pendingCameraFile = new File(movesDir(), name);
+        Uri uri = FileProvider.getUriForFile(this,
+                getPackageName() + ".fileprovider", pendingCameraFile);
+        Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            startActivityForResult(i, REQ_CAMERA);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет камеры", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pickPhoto() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        try {
+            startActivityForResult(Intent.createChooser(i, "Выберите фото"),
+                    REQ_GALLERY);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет файлового менеджера", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CAMERA) {
+            if (resultCode == RESULT_OK && pendingCameraFile != null
+                    && pendingCameraFile.exists() && pendingCameraFile.length() > 0) {
+                movePhotos.add(pendingCameraFile.getAbsolutePath());
+                renderPhotos();
+            } else if (pendingCameraFile != null) {
+                pendingCameraFile.delete();
+            }
+            pendingCameraFile = null;
+        } else if (requestCode == REQ_GALLERY) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    String name = "MOV_" + new SimpleDateFormat(
+                            "yyyyMMdd_HHmmss_SSS", Locale.getDefault())
+                            .format(new Date()) + ".jpg";
+                    File dst = new File(movesDir(), name);
+                    try (InputStream in = getContentResolver()
+                            .openInputStream(data.getData());
+                         OutputStream out = new FileOutputStream(dst)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    movePhotos.add(dst.getAbsolutePath());
+                    renderPhotos();
+                } catch (Exception e) {
+                    Toast.makeText(this,
+                            "Ошибка чтения файла: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
+    }
+
+    private void renderPhotos() {
+        llPhotos.removeAllViews();
+        int size = (int) (80 * getResources().getDisplayMetrics().density);
+        int pad = (int) (4 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < movePhotos.size(); i++) {
+            final int idx = i;
+            ImageView iv = new ImageView(this);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+            iv.setPadding(pad, pad, pad, pad);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            android.graphics.BitmapFactory.Options o =
+                    new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(movePhotos.get(i), o);
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= size) sample *= 2;
+            android.graphics.BitmapFactory.Options o2 =
+                    new android.graphics.BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            android.graphics.Bitmap bm =
+                    android.graphics.BitmapFactory.decodeFile(movePhotos.get(i), o2);
+            if (bm != null) iv.setImageBitmap(bm);
+            iv.setOnClickListener(v -> openPhoto(movePhotos.get(idx)));
+            iv.setOnLongClickListener(x -> {
+                confirmRemovePhoto(idx);
+                return true;
+            });
+            llPhotos.addView(iv);
+        }
+    }
+
+    private void openPhoto(String path) {
+        Uri uri = FileProvider.getUriForFile(this,
+                getPackageName() + ".fileprovider", new File(path));
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uri, "image/*");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Нет просмотрщика изображений",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void confirmRemovePhoto(final int idx) {
+        new AlertDialog.Builder(this)
+                .setMessage("Убрать это фото?")
+                .setPositiveButton("Убрать", (d, w) -> {
+                    new File(movePhotos.remove(idx)).delete();
+                    renderPhotos();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void sendMove() {
+        String sn = txt(actStore.getText().toString());
+        if (sn.isEmpty()) {
+            Toast.makeText(this, "Укажите магазин", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (spPlacement.getSelectedItem() == null) {
+            Toast.makeText(this, "Укажите размещение", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (movePhotos.isEmpty()) {
+            Toast.makeText(this, "Добавьте фото перемещения",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (txt(etMoveNum.getText().toString()).isEmpty()) {
+            Toast.makeText(this, "Введите номер и дату перемещения",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setMessage("Вы уверены, что акт будет помечен как завершён?")
+                .setPositiveButton("Да", (d, w) -> doMove())
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void doMove() {
+        final String sn = txt(actStore.getText().toString());
+        final Akb r = cur == null ? new Akb() : cur;
+        String tmcSel = spTmc.getSelectedItem() == null
+                ? "15165 Батарея для ИБП 12/7"
+                : spTmc.getSelectedItem().toString();
+        int sp = tmcSel.indexOf(' ');
+        r.storeName = sn;
+        r.storeAddress = txt(etAddress.getText().toString());
+        r.tmcCode = tmcSel.substring(0, sp);
+        r.tmcName = tmcSel.substring(sp + 1);
+        r.placement = spPlacement.getSelectedItem() == null
+                ? "" : spPlacement.getSelectedItem().toString();
+        r.quantity = spQuantity.getSelectedItemPosition() == 1 ? 2 : 1;
+        r.prevDate = prevDate;
+        if (date == 0) date = System.currentTimeMillis();
+        r.date = date;
+        r.status = "Завершен";   // перемещение всегда завершает акт
+
+        app.io.execute(() -> {
+            if (cur == null) {
+                r.id = db.akbDao().insert(r);
+                cur = r;
+            } else {
+                db.akbDao().update(r);
+            }
+            AkbReplacement rep = new AkbReplacement();
+            rep.storeName = r.storeName;
+            rep.placement = r.placement;
+            rep.replaceDate = System.currentTimeMillis();
+            db.akbReplacementDao().insert(rep);
+            runOnUiThread(() -> shareMove(r));
+        });
+    }
+
+    private void shareMove(Akb r) {
+        ArrayList<Uri> uris = new ArrayList<>();
+        for (String p : movePhotos) {
+            File f = new File(p);
+            if (f.exists())
+                uris.add(FileProvider.getUriForFile(this,
+                        getPackageName() + ".fileprovider", f));
+        }
+        String st = txt(r.storeName);
+        String firstStore = st.isEmpty() ? "" : st.split("\\s+")[0];
+        String text = firstStore + " " + txt(etMoveNum.getText().toString());
+
+        if (uris.size() > 1) {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("raspred", text));
+            Toast.makeText(this,
+                    "Текст скопирован — вставьте его в сообщение",
+                    Toast.LENGTH_LONG).show();
+        }
+
+        Intent i;
+        if (uris.size() == 1) {
+            i = new Intent(Intent.ACTION_SEND);
+            i.setType("image/*");
+            i.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else {
+            i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            i.setType("image/*");
+            i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
+        i.putExtra(Intent.EXTRA_TEXT, text);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        moveDone = true;
+        try {
+            startActivity(Intent.createChooser(i, "Отправить перемещение"));
+        } catch (Exception e) {
+            Toast.makeText(this, "Не найдено приложение для отправки",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Фото перемещения — временные: лежат в кэше и не хранятся.
+        // После отправки не трогаем (файл ещё может читаться приложением-
+        // получателем), до отправки — подчищаем при закрытии формы.
+        if (!moveDone) {
+            for (String p : movePhotos) new File(p).delete();
+        }
+    }
+
     private String spinnerStatus() {
         return spStatus.getSelectedItem() == null
                 ? null : spStatus.getSelectedItem().toString();
     }
 
     private boolean isDirty() {
+        if (!txt(etMoveNum.getText().toString()).isEmpty()
+                || !movePhotos.isEmpty()) return true;
         if (cur == null) {
             return !txt(actStore.getText().toString()).isEmpty()
                     || !txt(etAddress.getText().toString()).isEmpty()
