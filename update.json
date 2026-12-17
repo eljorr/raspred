@@ -1,6 +1,6 @@
 {
-  "versionCode": 65,
-  "versionName": "60.1",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v60.1/app-release.apk",
-  "notes": "Фикс кнопок актов АКБ"
+  "versionCode": 66,
+  "versionName": "61",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v61/app-release.apk",
+  "notes": "Заметки: группировка по магазинам"
 }

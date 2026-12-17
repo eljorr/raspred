@@ -24,16 +24,21 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class NotesActivity extends BaseNavActivity {
+
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_NOTE = 1;
 
     private App app;
     private AppDatabase db;
     private RecyclerView list;
     private NoteAdapter adapter;
-    private List<Note> rows = new ArrayList<>();
+    private final List<Object> rows = new ArrayList<>();
     private final java.text.DateFormat df = new SimpleDateFormat("dd.MM.yyyy",
             Locale.getDefault());
 
@@ -66,14 +71,41 @@ public class NotesActivity extends BaseNavActivity {
 
     private void reload() {
         app.io.execute(() -> {
-            List<Note> rs = db.noteDao().all();
-            Collections.sort(rs, (x, y) -> {
-                boolean xp = x.pinned != 0, yp = y.pinned != 0;
-                if (xp != yp) return xp ? -1 : 1;   // закреплённые сверху
-                return Long.compare(y.date, x.date); // далее свежие выше
+            List<Note> all = db.noteDao().all();
+            // Группировка: секция «Общие» первой, далее магазины
+            // по дате самой свежей заметки; внутри секции закреплённые
+            // сверху, далее свежие выше
+            Map<String, List<Note>> groups = new LinkedHashMap<>();
+            for (Note n : all) {
+                String key = n.storeName == null ? "" : n.storeName;
+                List<Note> g = groups.get(key);
+                if (g == null) {
+                    g = new ArrayList<>();
+                    groups.put(key, g);
+                }
+                g.add(n);
+            }
+            List<Map.Entry<String, List<Note>>> order =
+                    new ArrayList<>(groups.entrySet());
+            Collections.sort(order, (a, b) -> {
+                if (a.getKey().isEmpty()) return -1;
+                if (b.getKey().isEmpty()) return 1;
+                return Long.compare(newest(b.getValue()), newest(a.getValue()));
             });
+            final List<Object> newRows = new ArrayList<>();
+            for (Map.Entry<String, List<Note>> e : order) {
+                List<Note> g = e.getValue();
+                Collections.sort(g, (x, y) -> {
+                    boolean xp = x.pinned != 0, yp = y.pinned != 0;
+                    if (xp != yp) return xp ? -1 : 1;
+                    return Long.compare(y.date, x.date);
+                });
+                newRows.add(e.getKey().isEmpty() ? "Общие" : e.getKey());
+                newRows.addAll(g);
+            }
             runOnUiThread(() -> {
-                rows = rs;
+                rows.clear();
+                rows.addAll(newRows);
                 adapter.notifyDataSetChanged();
                 findViewById(R.id.ntEmpty)
                         .setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
@@ -82,19 +114,39 @@ public class NotesActivity extends BaseNavActivity {
         });
     }
 
-    private class NoteAdapter extends RecyclerView.Adapter<VH> {
+    private static long newest(List<Note> g) {
+        long m = 0;
+        for (Note n : g) if (n.date > m) m = n.date;
+        return m;
+    }
+
+    private class NoteAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+        @Override
+        public int getItemViewType(int pos) {
+            return rows.get(pos) instanceof Note ? TYPE_NOTE : TYPE_HEADER;
+        }
 
         @NonNull
         @Override
-        public VH onCreateViewHolder(@NonNull ViewGroup p, int t) {
-            return new VH(LayoutInflater.from(NotesActivity.this)
-                    .inflate(R.layout.item_note, p, false));
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup p,
+                                                          int t) {
+            LayoutInflater li = LayoutInflater.from(NotesActivity.this);
+            if (t == TYPE_HEADER)
+                return new HeaderHolder(li.inflate(
+                        R.layout.item_note_header, p, false));
+            return new NoteHolder(li.inflate(R.layout.item_note, p, false));
         }
 
         @Override
-        public void onBindViewHolder(@NonNull VH h, int pos) {
-            final Note n = rows.get(pos);
-            h.tvStore.setText(n.storeName == null ? "Общая" : n.storeName);
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
+                                     int pos) {
+            if (holder instanceof HeaderHolder) {
+                ((HeaderHolder) holder).tvHeader.setText((String) rows.get(pos));
+                return;
+            }
+            final Note n = (Note) rows.get(pos);
+            NoteHolder h = (NoteHolder) holder;
             h.tvDate.setText(df.format(new Date(n.date)));
             h.tvText.setText(n.text == null ? "" : n.text);
             h.tvPin.setVisibility(n.pinned != 0 ? View.VISIBLE : View.GONE);
@@ -151,11 +203,18 @@ public class NotesActivity extends BaseNavActivity {
         }
     }
 
-    private static class VH extends RecyclerView.ViewHolder {
-        final TextView tvStore, tvDate, tvText, tvPin;
-        VH(View v) {
+    private static class HeaderHolder extends RecyclerView.ViewHolder {
+        final TextView tvHeader;
+        HeaderHolder(View v) {
             super(v);
-            tvStore = v.findViewById(R.id.tvStore);
+            tvHeader = v.findViewById(R.id.tvHeader);
+        }
+    }
+
+    private static class NoteHolder extends RecyclerView.ViewHolder {
+        final TextView tvDate, tvText, tvPin;
+        NoteHolder(View v) {
+            super(v);
             tvDate = v.findViewById(R.id.tvDate);
             tvText = v.findViewById(R.id.tvText);
             tvPin = v.findViewById(R.id.tvPin);
