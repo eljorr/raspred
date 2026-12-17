@@ -767,8 +767,20 @@ public class RecordEditActivity extends AppCompatActivity {
                 }
                 if (uris.isEmpty()) {
                     new AlertDialog.Builder(this)
-                            .setMessage("Запросы без фото не принимаются, приложите фото")
-                            .setPositiveButton("ОК", null)
+                            .setMessage("Отсутствует фото, подтверждающее дефект, вы уверены что хотите отправить БЕЗ фото?")
+                            .setPositiveButton("Отправить", (d, w) -> {
+                                Intent i = new Intent(Intent.ACTION_SEND);
+                                i.setType("text/plain");
+                                i.putExtra(Intent.EXTRA_TEXT, buildTgText());
+                                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                try {
+                                    startActivity(Intent.createChooser(i, "Отправить в Telegram"));
+                                } catch (Exception e) {
+                                    Toast.makeText(RecordEditActivity.this, "Не найдено приложение для отправки",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            })
+                            .setNegativeButton("Отмена", null)
                             .show();
                     return;
                 }

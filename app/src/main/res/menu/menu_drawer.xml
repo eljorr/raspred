@@ -9,4 +9,7 @@
     <item
         android:id="@+id/miAkb"
         android:title="Акты АКБ" />
+    <item
+        android:id="@+id/miNotes"
+        android:title="Заметки" />
 </menu>

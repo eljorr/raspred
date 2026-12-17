@@ -34,6 +34,14 @@ public class NavHelper {
             a.startActivity(i);
             return true;
         }
+        if (id == R.id.miNotes) {
+            if (a instanceof NotesActivity) return true;
+            Intent i = new Intent(a, NotesActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            a.startActivity(i);
+            return true;
+        }
         if (id == R.id.miStores) {
             a.startActivity(new Intent(a, StoresActivity.class));
             return true;

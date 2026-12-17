@@ -18,6 +18,8 @@
         <activity android:name=".ui.AkbActivity" />
         <activity android:name=".ui.AkbEditActivity" />
         <activity android:name=".ui.AkbStatusActivity" />
+        <activity android:name=".ui.NotesActivity" />
+        <activity android:name=".ui.NoteEditActivity" />
 
         <activity android:name=".ui.DefectsActivity" />
 

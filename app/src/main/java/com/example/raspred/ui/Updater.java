@@ -18,7 +18,7 @@ public class Updater {
         final android.content.SharedPreferences p =
                 act.getSharedPreferences("app", Context.MODE_PRIVATE);
         long last = p.getLong("upd_last_check", 0);
-        if (System.currentTimeMillis() - last < 24L * 3600 * 1000) return;
+        if (System.currentTimeMillis() - last < 3L * 3600 * 1000) return;
         app.io.execute(() -> UpdateChecker.fetch((info, err) -> {
             if (err != null) return;   // нет сети/шаблон недоступен — молча
             p.edit().putLong("upd_last_check",
