@@ -1,6 +1,6 @@
 {
-  "versionCode": 64,
-  "versionName": "60",
-  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v60/app-release.apk",
-  "notes": "Отправка перемещения АКБ, база замен"
+  "versionCode": 65,
+  "versionName": "60.1",
+  "apkUrl": "https://github.com/eljorr/raspred/releases/download/v60.1/app-release.apk",
+  "notes": "Фикс кнопок актов АКБ"
 }
